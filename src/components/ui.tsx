@@ -60,7 +60,23 @@ export function Crest({ team, size }: { team: Team; size: number }) {
     );
   }
   const src = attempt === 0 ? sizedLogo(team.logo, size) : team.logo;
-  return <img key={src} class="crest" style={style} src={src} width={size} height={size} alt="" loading="lazy" decoding="async" onError={() => setAttempt((n) => n + 1)} />;
+  return (
+    <img
+      key={src}
+      class="crest"
+      style={style}
+      src={src}
+      width={size}
+      height={size}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      crossOrigin="anonymous"
+      onError={() => setAttempt((n) => n + 1)}
+      // Image « chargée » mais vide (réponse invalide) : on passe à la solution suivante
+      onLoad={(e) => (e.currentTarget as HTMLImageElement).naturalWidth === 0 && setAttempt((n) => n + 1)}
+    />
+  );
 }
 
 const scoreOf = (m: Match) => (m.homeScore != null && m.awayScore != null ? ([m.homeScore, m.awayScore] as const) : null);
@@ -201,7 +217,7 @@ export function CompLogo({ id, size = 22 }: { id: string; size?: number }) {
   const [failed, setFailed] = useState(false);
   return (
     <span class="comp-logo" style={{ '--s': `${size}px` }} aria-hidden="true">
-      {comp?.logo && !failed ? <img src={sizedLogo(comp.logo, size)} alt="" onError={() => setFailed(true)} /> : <IconBall />}
+      {comp?.logo && !failed ? <img src={sizedLogo(comp.logo, size)} alt="" crossOrigin="anonymous" onError={() => setFailed(true)} onLoad={(e) => (e.currentTarget as HTMLImageElement).naturalWidth === 0 && setFailed(true)} /> : <IconBall />}
     </span>
   );
 }

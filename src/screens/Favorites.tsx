@@ -13,7 +13,7 @@ const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 const sportLabel = (f: { sport: string }) => (f.sport === 'rugby' ? 'Rugby' : 'Foot');
 
 function TeamLogo({ logo, name }: { logo?: string; name: string }) {
-  return logo ? <img class="crest" style={{ '--s': '34px' }} src={sizedLogo(logo, 34)} width={34} height={34} alt="" loading="lazy" decoding="async" /> : <span class="crest crest-fallback" style={{ '--s': '34px' }}>{name.slice(0, 3).toUpperCase()}</span>;
+  return logo ? <img class="crest" style={{ '--s': '34px' }} src={sizedLogo(logo, 34)} width={34} height={34} alt="" loading="lazy" decoding="async" crossOrigin="anonymous" /> : <span class="crest crest-fallback" style={{ '--s': '34px' }}>{name.slice(0, 3).toUpperCase()}</span>;
 }
 
 function StarButton({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {

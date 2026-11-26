@@ -4,7 +4,7 @@ import { useRef, useState } from 'preact/hooks';
  * Gestes tactiles de l'écran Scores :
  * - balayage horizontal net (> 70 px, plus horizontal que vertical, < 600 ms) → onSwipe ;
  * - en haut de page, tirer vers le bas (> 64 px) puis relâcher → onRefresh.
- * Les pastilles (défilement horizontal) et les feuilles ouvertes sont ignorées.
+ * Les zones qui défilent horizontalement (pastilles, jours, carrousel des matchs en direct) et les feuilles ouvertes sont ignorées.
  */
 export function useGestures({ onSwipe, onRefresh }: { onSwipe: (dir: 'left' | 'right') => void; onRefresh: () => Promise<unknown> }) {
   const start = useRef<{ x: number; y: number; t: number; ignore: boolean } | null>(null);
@@ -15,7 +15,7 @@ export function useGestures({ onSwipe, onRefresh }: { onSwipe: (dir: 'left' | 'r
     onTouchStart: (e: TouchEvent) => {
       const t = e.touches[0];
       const target = e.target as HTMLElement;
-      start.current = { x: t.clientX, y: t.clientY, t: Date.now(), ignore: !!target.closest('.chips, .daystrip, .sheet, input, .segmented') };
+      start.current = { x: t.clientX, y: t.clientY, t: Date.now(), ignore: !!target.closest('.chips, .daystrip, .sheet, input, .segmented, .hero-rail, .bracket, .mtabs') };
     },
     onTouchMove: (e: TouchEvent) => {
       const s = start.current;

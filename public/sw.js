@@ -3,7 +3,7 @@
  * - Données ESPN : réseau d'abord, dernière réponse en cache si hors ligne.
  * - Logos : cache d'abord, rafraîchis en arrière-plan.
  */
-const V = 'v1';
+const V = 'v2'; // v2 : purge les logos mis en cache par erreur (réponses invalides)
 const SHELL = `scores-shell-${V}`;
 const DATA = `scores-data-${V}`;
 const IMG = `scores-img-${V}`;
@@ -46,7 +46,8 @@ async function cacheFirst(req, cacheName, max) {
   const hit = await cache.match(req);
   const refresh = fetch(req)
     .then((res) => {
-      if (cacheable(res)) cache.put(req, res.clone()).then(() => max && trim(cache, max));
+      // Logos : uniquement les vraies images (une réponse « opaque » peut cacher une erreur)
+      if (res.ok && (res.headers.get('content-type') ?? '').startsWith('image/')) cache.put(req, res.clone()).then(() => max && trim(cache, max));
       return res;
     })
     .catch(() => undefined);
