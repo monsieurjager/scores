@@ -10,7 +10,7 @@ import { isFavMatch, useFavorites } from '../lib/favorites';
 import { effectiveComp, matchesFilter, type SportFilter } from '../lib/filters';
 import { enabledCompetitions, useSettings } from '../lib/settings';
 import { useOnline } from '../hooks/useOnline';
-import { Chips, CompGroup, FavCard, Empty, LiveRow, Section, Segmented, Skeletons } from '../components/ui';
+import { Chips, CompGroup, FavCard, Empty, HeroLive, Section, Segmented, Skeletons } from '../components/ui';
 import { pushSheet } from '../lib/matchStore';
 import { useGestures } from '../hooks/useGestures';
 import { IconCalendar, IconSearch } from '../components/icons';
@@ -24,9 +24,6 @@ const initialDay = () => {
   dayParamUsed = true;
   return d;
 };
-
-/** Variante d'affichage des matchs en direct (comparaison) : ?live=1, 2 ou 3. */
-const liveVariant = (Number(new URLSearchParams(location.search).get('live')) || 1) as 1 | 2 | 3;
 
 export function Today({ onUpcoming }: { onUpcoming: () => void }) {
   const [dayKey, setDayKey] = useState(initialDay);
@@ -150,7 +147,7 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
               </h2>
               <ul class="live-list">
                 {liveAll.map((m) => (
-                  <LiveRow key={m.id} m={m} variant={liveVariant} />
+                  <HeroLive key={m.id} m={m} />
                 ))}
               </ul>
             </section>
