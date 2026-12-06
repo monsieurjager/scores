@@ -684,3 +684,5 @@ button.detail-team:active { transform: scale(.96); }
 .filters-row .segmented { flex: none; }
 .filters-row .live-count { flex: none; padding: 0 10px; }
 .live-list .hero-scorers { font-size: 12px; line-height: 1.45; }
+/* Buteurs compacts : à la suite, deux lignes au plus par équipe */
+.hero-scorers p { margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

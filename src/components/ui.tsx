@@ -288,18 +288,8 @@ export function HeroLive({ m }: { m: Match }) {
       </div>
       {(hs.length > 0 || as.length > 0) && (
         <div class="hero-scorers">
-          <div>
-            {hs.slice(0, 3).map((t) => (
-              <span key={t}>{t}</span>
-            ))}
-            {hs.length > 3 && <span>+{hs.length - 3}</span>}
-          </div>
-          <div>
-            {as.slice(0, 3).map((t) => (
-              <span key={t}>{t}</span>
-            ))}
-            {as.length > 3 && <span>+{as.length - 3}</span>}
-          </div>
+          <p>{hs.join(', ')}</p>
+          <p>{as.join(', ')}</p>
         </div>
       )}
     </li>
