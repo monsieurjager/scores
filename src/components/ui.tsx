@@ -6,6 +6,7 @@ import { formatShortDate, formatTime } from '../lib/date';
 import { isStale } from '../lib/matchStats';
 import { IconBall, IconWarn } from './icons';
 import { openMatch } from '../lib/matchStore';
+import { initials } from '../lib/logos';
 
 const openProps = (id: string) => ({
   role: 'button' as const,
@@ -53,9 +54,11 @@ export function Crest({ team, size }: { team: Team; size: number }) {
   const [attempt, setAttempt] = useState(0);
   const style = { '--s': `${size}px` };
   if (!team.logo || attempt >= 2) {
+    // Pastille aux couleurs du club, avec ses initiales
+    const bg = team.color && /^[0-9a-f]{6}$/i.test(team.color) ? `#${team.color}` : undefined;
     return (
-      <span class="crest crest-fallback" style={style}>
-        {team.short.slice(0, 3)}
+      <span class={`crest crest-fallback${bg ? ' tinted' : ''}`} style={{ ...style, ...(bg ? { background: bg } : {}) }} aria-hidden="true">
+        {(team.short || initials(team.name)).slice(0, 4)}
       </span>
     );
   }

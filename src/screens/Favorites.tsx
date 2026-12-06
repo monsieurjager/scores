@@ -1,4 +1,5 @@
 import { usePlayers } from '../lib/players';
+import { fixLogo } from '../lib/logos';
 import { useMemo, useState } from 'preact/hooks';
 import { COMPETITIONS } from '../config/competitions';
 import { useFavorites, isFavMatch, toFav, type Fav } from '../lib/favorites';
@@ -65,7 +66,7 @@ function TeamPicker({ onClose }: { onClose: () => void }) {
               const on = keys.has(f.key);
               return (
                 <li class="card team-row" key={f.key}>
-                  <TeamLogo logo={f.logo} name={f.name} />
+                  <TeamLogo logo={fixLogo(f.sport, f.id, f.logo, isNationalTeam(f.sport, f.id))} name={f.name} />
                   <div class="team-row-text">
                     <span class="team-name">{f.name}</span>
                     <span class="muted small">{sportLabel(f)}</span>
@@ -103,7 +104,7 @@ export function Favorites() {
             {favs.map((f: Fav) => (
               <li class="card team-row" key={f.key}>
                 <button class="team-row-open" onClick={() => pushSheet({ type: 'team', sport: f.sport, team: { id: f.id, name: f.name, short: f.name.slice(0, 3).toUpperCase(), logo: f.logo, color: f.color }, national: isNationalTeam(f.sport, f.id) })} aria-label={`Fiche de ${f.name}`}>
-                  <TeamLogo logo={f.logo} name={f.name} />
+                  <TeamLogo logo={fixLogo(f.sport, f.id, f.logo, isNationalTeam(f.sport, f.id))} name={f.name} />
                   <span class="team-row-text">
                     <span class="team-name">{f.name}</span>
                     <span class="muted small">{sportLabel(f)}</span>

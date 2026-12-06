@@ -2,6 +2,7 @@ import type { Bracket, BracketTie, Competition, CompetitionView, Leaders, Leader
 import teamsData from '../data/teams.json';
 import { COMPETITIONS } from '../config/competitions';
 import { rate, roleOf, type PlayerStats } from '../lib/ratings';
+import { fixLogo, initials } from '../lib/logos';
 import { frenchName } from '../config/teamNames';
 import { enabledCompetitions } from '../lib/settings';
 import { knownRestDay, rememberCalendar } from '../lib/calendar';
@@ -46,7 +47,7 @@ export interface EspnEvent {
   competitions: { competitors: EspnCompetitor[]; details?: EspnDetail[] }[];
 }
 
-const toTeam = (t: EspnTeam, national: boolean): Team => {
+const toTeam = (t: EspnTeam, national: boolean, sport: 'football' | 'rugby' = 'football'): Team => {
   const base = t.displayName.length > 20 && t.shortDisplayName ? t.shortDisplayName : t.displayName;
   const long = national ? frenchName(base) : base;
   // Un écusson noir disparaît sur le verre sombre : on préfère la couleur alternative.
@@ -56,7 +57,10 @@ const toTeam = (t: EspnTeam, national: boolean): Team => {
     return Math.max(...[0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16))) < 48;
   };
   const color = dark(t.color) ? (dark(t.alternateColor) ? undefined : t.alternateColor) : t.color;
-  return { id: t.id, name: long, short: t.abbreviation ?? long.slice(0, 3).toUpperCase(), logo: (t.logo ?? t.logos?.[0]?.href)?.replace(/^http:/, 'https:'), color };
+  const logo = fixLogo(sport, String(t.id), t.logo ?? t.logos?.[0]?.href, national);
+  // Abréviation ESPN fausse quand le logo l'est (Perpignan « USA ») : initiales du nom à la place
+  const short = logo || national ? t.abbreviation ?? long.slice(0, 3).toUpperCase() : initials(long);
+  return { id: t.id, name: long, short, logo, color };
 };
 
 function toStatus(e: EspnEvent): MatchStatus {
@@ -120,8 +124,8 @@ export function normalize(e: EspnEvent, comp: Competition): Match | null {
     kickoff: new Date(e.date).toISOString(),
     status,
     clock: status === 'live' ? toClock(e) : undefined,
-    home: toTeam(home.team, !!comp.onlyTeams),
-    away: toTeam(away.team, !!comp.onlyTeams),
+    home: toTeam(home.team, !!comp.onlyTeams, comp.sport),
+    away: toTeam(away.team, !!comp.onlyTeams, comp.sport),
     homeScore: num(home.score),
     awayScore: num(away.score),
     events: toEvents(c.details, comp.sport),
@@ -183,7 +187,11 @@ export const espnProvider: MatchProvider = {
   async getTeams() {
     // Liste embarquée (scripts/fetch-teams.mjs) : les adresses /teams d'ESPN n'autorisent pas les navigateurs.
     return (teamsData as { sport: 'football' | 'rugby'; id: string; name: string; logo?: string; color?: string; national: boolean }[]).map(
-      (t): TeamEntry => ({ sport: t.sport, team: { id: t.id, name: t.national ? frenchName(t.name) : t.name, short: t.name.slice(0, 3).toUpperCase(), logo: t.logo, color: t.color } }),
+      (t): TeamEntry => {
+        const logo = fixLogo(t.sport, t.id, t.logo, t.national);
+        const name = t.national ? frenchName(t.name) : t.name;
+        return { sport: t.sport, team: { id: t.id, name, short: logo ? name.slice(0, 3).toUpperCase() : initials(name), logo, color: t.color } };
+      },
     );
   },
 
@@ -382,7 +390,7 @@ export const espnProvider: MatchProvider = {
     const list = (name: string): Leader[] =>
       (j.stats?.find((x) => x.name === name)?.leaders ?? [])
         .filter((l) => l.athlete?.team && l.value != null)
-        .map((l) => ({ id: l.athlete!.id, name: l.athlete!.displayName ?? l.athlete!.shortName ?? '—', team: toTeam(l.athlete!.team!, false), value: l.value!, matches: Number(/Matches: (\d+)/.exec(l.displayValue ?? '')?.[1] ?? NaN) || null }));
+        .map((l) => ({ id: l.athlete!.id, name: l.athlete!.displayName ?? l.athlete!.shortName ?? '—', team: toTeam(l.athlete!.team!, false, comp.sport), value: l.value!, matches: Number(/Matches: (\d+)/.exec(l.displayValue ?? '')?.[1] ?? NaN) || null }));
     const out: Leaders = { goals: list('goalsLeaders'), assists: list('assistsLeaders') };
     return out.goals.length || out.assists.length ? out : null;
   },
@@ -448,7 +456,7 @@ async function fetchStandingGroups(comp: Competition, signal?: AbortSignal): Pro
     const rows: StandingRow[] = g.standings!.entries!
       .map((e, i): StandingRow => ({
         rank: num(e, 'rank', 'playoffSeed') ?? i + 1,
-        team: toTeam(e.team, !!comp.onlyTeams),
+        team: toTeam(e.team, !!comp.onlyTeams, comp.sport),
         played: num(e, 'gamesPlayed'),
         won: num(e, 'wins'),
         drawn: num(e, 'ties', 'draws'),

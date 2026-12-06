@@ -33,6 +33,15 @@ check(st?.children?.[0]?.standings?.entries?.length > 0, 'Classement Ligue 1 : f
 const sum = await get(`${BASE}/soccer/eng.1/summary?event=401878758`);
 check(Array.isArray(sum?.rosters) && Array.isArray(sum?.boxscore?.teams), 'Détail de match : compositions ou statistiques absentes');
 
+// Logos : un club ne doit pas recevoir un drapeau de pays (erreur déjà vue chez ESPN : Perpignan, Vannes — corrigées dans l'app).
+const KNOWN_FLAG_CLUBS = new Set(['25920', '289337']);
+for (const [sport, league] of [['rugby', '270559'], ['rugby', '271937'], ['rugby', '272073'], ['soccer', 'fra.1'], ['soccer', 'uefa.champions']]) {
+  const j = await get(`${BASE}/${sport}/${league}/scoreboard?dates=${new Date().getFullYear()}&limit=900`);
+  for (const e of j?.events ?? [])
+    for (const c of e.competitions?.[0]?.competitors ?? [])
+      if (/\/countries\//.test(c.team?.logo ?? '') && !KNOWN_FLAG_CLUBS.has(String(c.team.id))) problems.push(`Logo : ${c.team.displayName} (${sport} ${league}, id ${c.team.id}) a un drapeau comme logo — à ajouter aux corrections (src/lib/logos.ts)`);
+}
+
 if (problems.length) {
   console.error(`✗ ${problems.length} problème(s) avec ESPN :\n- ` + problems.join('\n- '));
   process.exit(1);
