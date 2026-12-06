@@ -406,3 +406,48 @@ export function FavCard({ m }: { m: Match }) {
     </li>
   );
 }
+
+/**
+ * Match en direct, en liste (à la manière d'Apple Sports), aux couleurs des équipes.
+ * Variantes à comparer : 1 « dégradé plein », 2 « liseré et halo », 3 « bandeau de tête ».
+ */
+export function LiveRow({ m, variant = 1 }: { m: Match; variant?: 1 | 2 | 3 }) {
+  const comp = competitionById(m.competitionId);
+  const s = scoreOf(m);
+  const sport = comp?.sport ?? 'football';
+  const p = progressOf(m, sport);
+  const hs = scorers(m.events ?? [], m.home.id, sport);
+  const as = scorers(m.events ?? [], m.away.id, sport);
+  const lead = s ? (s[0] > s[1] ? 'home' : s[1] > s[0] ? 'away' : null) : null;
+  const team = (side: 'home' | 'away', list: string[]) => (
+    <div class={`lrow-team${lead && lead !== side ? ' trail' : ''}`}>
+      <Crest team={m[side]} size={30} />
+      <div class="lrow-name">
+        <span>{m[side].name}</span>
+        {list.length > 0 && <small>{list.join(' · ')}</small>}
+      </div>
+      <span class="lrow-score tnum">{side === 'home' ? s?.[0] : s?.[1]}</span>
+    </div>
+  );
+  return (
+    <li class={`lrow v${variant}`} style={{ '--c1': hex(m.home.color, 'ff'), '--c2': hex(m.away.color, 'ff') }} aria-label={`${m.home.name} ${s?.[0] ?? ''} – ${s?.[1] ?? ''} ${m.away.name}, ${m.clock}, détail du match`} {...openProps(m.id)}>
+      <div class="lrow-head">
+        <span class="lrow-comp">
+          <CompLogo id={m.competitionId} size={16} />
+          {comp?.name}
+        </span>
+        <span class="lrow-clock tnum">
+          <span class="live-dot" />
+          {m.clock}
+        </span>
+      </div>
+      <div class="lrow-body">
+        {team('home', hs)}
+        {team('away', as)}
+      </div>
+      <div class="lrow-bar" aria-hidden="true">
+        <span style={{ width: `${p * 100}%` }} />
+      </div>
+    </li>
+  );
+}

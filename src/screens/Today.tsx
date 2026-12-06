@@ -10,7 +10,7 @@ import { isFavMatch, useFavorites } from '../lib/favorites';
 import { effectiveComp, matchesFilter, type SportFilter } from '../lib/filters';
 import { enabledCompetitions, useSettings } from '../lib/settings';
 import { useOnline } from '../hooks/useOnline';
-import { Chips, CompGroup, FavCard, Empty, HeroLive, Section, Segmented, Skeletons } from '../components/ui';
+import { Chips, CompGroup, FavCard, Empty, LiveRow, Section, Segmented, Skeletons } from '../components/ui';
 import { pushSheet } from '../lib/matchStore';
 import { useGestures } from '../hooks/useGestures';
 import { IconCalendar, IconSearch } from '../components/icons';
@@ -24,6 +24,9 @@ const initialDay = () => {
   dayParamUsed = true;
   return d;
 };
+
+/** Variante d'affichage des matchs en direct (comparaison) : ?live=1, 2 ou 3. */
+const liveVariant = (Number(new URLSearchParams(location.search).get('live')) || 1) as 1 | 2 | 3;
 
 export function Today({ onUpcoming }: { onUpcoming: () => void }) {
   const [dayKey, setDayKey] = useState(initialDay);
@@ -67,7 +70,6 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
   const liveAll = visible.filter(isLive).sort((a, b) => Number(isFavMatch(b, favKeys)) - Number(isFavMatch(a, favKeys)));
   const favMatches = visible.filter((m) => !isLive(m) && isFavMatch(m, favKeys)).sort((a, b) => a.kickoff.localeCompare(b.kickoff));
   const groups = COMPETITIONS.map((c) => ({ id: c.id, matches: visible.filter((m) => !isLive(m) && !isFavMatch(m, favKeys) && m.competitionId === c.id).sort((a, b) => a.kickoff.localeCompare(b.kickoff)) })).filter((g) => g.matches.length > 0);
-  const [heroIndex, setHeroIndex] = useState(0);
   const [slide, setSlide] = useState<'' | 'next' | 'prev'>('');
   const go = (n: number) => {
     setSlide(n > 0 ? 'next' : 'prev');
@@ -146,25 +148,11 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
                 <span class="live-dot" />
                 En direct
               </h2>
-              <ul
-                class="hero-rail"
-                onScroll={(e) => {
-                  const el = e.currentTarget as HTMLElement;
-                  const first = el.firstElementChild as HTMLElement | null;
-                  if (first) setHeroIndex(Math.round(el.scrollLeft / (first.offsetWidth + 10)));
-                }}
-              >
+              <ul class="live-list">
                 {liveAll.map((m) => (
-                  <HeroLive key={m.id} m={m} />
+                  <LiveRow key={m.id} m={m} variant={liveVariant} />
                 ))}
               </ul>
-              {liveAll.length > 1 && (
-                <div class="rail-dots" aria-hidden="true">
-                  {liveAll.map((m, i) => (
-                    <span key={m.id} class={i === Math.min(heroIndex, liveAll.length - 1) ? 'on' : ''} />
-                  ))}
-                </div>
-              )}
             </section>
           )}
           {favMatches.length > 0 && (
