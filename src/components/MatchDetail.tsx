@@ -7,11 +7,12 @@ import { halfTimeScore, isStale } from '../lib/matchStats';
 import { lastUpdateAt, pushSheet, useMatch } from '../lib/matchStore';
 import { useSummary } from '../hooks/useSummary';
 import { useStandings } from '../hooks/useStandings';
-import { Crest, progressOf, Section } from './ui';
+import { CompLogo, Crest, progressOf, Section } from './ui';
 import { Standings } from './Standings';
 import { Pitch, PlayerFacts, RatingPill } from './Pitch';
 import { Sheet } from './Sheet';
 import { roleOf } from '../lib/ratings';
+import { scorers } from '../lib/scorers';
 
 const RUGBY_LABEL: Record<string, string> = { try: 'Essai', conversion: 'Transformation', penaltygoal: 'Pénalité', dropgoal: 'Drop', penaltytry: 'Essai de pénalité' };
 const CARD_LABEL = { yellow: 'Carton jaune', red: 'Carton rouge' } as const;
@@ -300,18 +301,6 @@ function withTries(l: { home: Lineup; away: Lineup }, events: MatchEvent[]) {
   return { home: add(l.home), away: add(l.away) };
 }
 
-/** Buteurs (ou marqueurs d'essais) sous le score : « O. Dembélé 23', 64' ». */
-function scorers(events: MatchEvent[], teamId: string, sport: Sport): string[] {
-  const keep = (e: MatchEvent) => e.teamId === teamId && (sport === 'rugby' ? e.kind === 'try' || e.kind === 'penaltytry' || e.kind === 'dropgoal' : e.kind === 'goal' || e.kind === 'penalty' || e.kind === 'owngoal');
-  const by = new Map<string, string[]>();
-  for (const e of events.filter(keep)) {
-    const who = e.player ?? (e.kind === 'penaltytry' ? 'Essai de pénalité' : '—');
-    const tag = e.kind === 'penalty' ? ' (pen.)' : e.kind === 'owngoal' ? ' (csc)' : e.kind === 'dropgoal' ? ' (drop)' : '';
-    by.set(who, [...(by.get(who) ?? []), `${e.clock}${tag}`]);
-  }
-  return [...by].map(([who, mins]) => `${who} ${mins.join(', ')}`);
-}
-
 const tint = (c?: string) => (c && /^[0-9a-f]{6}$/i.test(c) ? `#${c}` : '#2a2f3a');
 
 /** Feuille de détail d'un match : en-tête aux couleurs des équipes, puis onglets. */
@@ -352,7 +341,19 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
   const as = scorers(events, m.away.id, sport);
 
   return (
-    <Sheet title={comp.name} onTitle={() => pushSheet({ type: 'comp', id: comp.id })} label={`${m.home.name} contre ${m.away.name}`} canGoBack={canGoBack} onBack={onClose}>
+    <Sheet
+      immersive
+      title={comp.name}
+      label={`${m.home.name} contre ${m.away.name}`}
+      canGoBack={canGoBack}
+      onBack={onClose}
+      center={
+        <button onClick={() => pushSheet({ type: 'comp', id: comp.id })}>
+          <CompLogo id={comp.id} size={18} />
+          {comp.name} ›
+        </button>
+      }
+    >
       <div class="mhero" style={{ '--c1': tint(m.home.color), '--c2': tint(m.away.color) }}>
         <div class="mhero-teams">
           <button class="mhero-team" onClick={() => openTeam('home')} aria-label={`Fiche de ${m.home.name}`}>
@@ -403,17 +404,17 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
           </div>
         )}
         {live && lastUpdateAt() > 0 && <div class="mhero-upd tnum">Actualisé à {updatedAt}</div>}
+        {tabs.length > 1 && (
+          <div class="mtabs" role="tablist" aria-label="Sections du match">
+            {tabs.map((t) => (
+              <button key={t.id} role="tab" aria-selected={current === t.id} onClick={() => setTab(t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {tabs.length > 1 && (
-        <div class="mtabs" role="tablist" aria-label="Sections du match">
-          {tabs.map((t) => (
-            <button key={t.id} role="tab" aria-selected={current === t.id} onClick={() => setTab(t.id)}>
-              {t.label}
-            </button>
-          ))}
-        </div>
-      )}
 
       {current === 'resume' && (
         <>

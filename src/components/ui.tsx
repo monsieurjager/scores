@@ -7,6 +7,7 @@ import { isStale } from '../lib/matchStats';
 import { IconBall, IconWarn } from './icons';
 import { openMatch } from '../lib/matchStore';
 import { initials } from '../lib/logos';
+import { scorers } from '../lib/scorers';
 
 const openProps = (id: string) => ({
   role: 'button' as const,
@@ -251,7 +252,10 @@ export function HeroLive({ m }: { m: Match }) {
   const comp = competitionById(m.competitionId);
   const s = scoreOf(m);
   const p = progressOf(m, comp?.sport ?? 'football');
-  const ev = lastEvent(m);
+  // Tous les buteurs de chaque équipe : ce qui est affiché correspond toujours au score
+  const sport = comp?.sport ?? 'football';
+  const hs = scorers(m.events ?? [], m.home.id, sport);
+  const as = scorers(m.events ?? [], m.away.id, sport);
   return (
     <li class="hero-live" style={{ '--c1': hex(m.home.color), '--c2': hex(m.away.color, '99') }} aria-label={`${m.home.name} ${s?.[0] ?? ''} – ${s?.[1] ?? ''} ${m.away.name}, ${m.clock}, détail du match`} {...openProps(m.id)}>
       <div class="hero-head">
@@ -282,7 +286,22 @@ export function HeroLive({ m }: { m: Match }) {
       <div class="hero-bar" aria-hidden="true">
         <span style={{ width: `${p * 100}%` }} />
       </div>
-      {ev && <div class="hero-ev">{ev}</div>}
+      {(hs.length > 0 || as.length > 0) && (
+        <div class="hero-scorers">
+          <div>
+            {hs.slice(0, 3).map((t) => (
+              <span key={t}>{t}</span>
+            ))}
+            {hs.length > 3 && <span>+{hs.length - 3}</span>}
+          </div>
+          <div>
+            {as.slice(0, 3).map((t) => (
+              <span key={t}>{t}</span>
+            ))}
+            {as.length > 3 && <span>+{as.length - 3}</span>}
+          </div>
+        </div>
+      )}
     </li>
   );
 }
@@ -340,5 +359,50 @@ export function CompGroup({ id, matches, onOpen }: { id: string; matches: Match[
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Carte « Mes équipes » (maquette) : heure ou statut à gauche, équipes au centre, compétition et score à droite. */
+export function FavCard({ m }: { m: Match }) {
+  const comp = competitionById(m.competitionId);
+  const s = scoreOf(m);
+  const live = m.status === 'live';
+  const done = m.status === 'finished';
+  const today = new Date(m.kickoff).toDateString() === new Date().toDateString();
+  const hw = done && s && s[0] > s[1];
+  const aw = done && s && s[1] > s[0];
+  return (
+    <li class="favcard" aria-label={`${m.home.name} contre ${m.away.name}, détail du match`} {...openProps(m.id)}>
+      <span class={`favcard-when${live ? ' live' : ''}`}>
+        {live ? (
+          <b class="tnum">{m.clock}</b>
+        ) : done ? (
+          <b>Fin</b>
+        ) : (
+          <>
+            <b class="tnum">{formatTime(m.kickoff).replace(' h 00', ' h')}</b>
+            <small>{today ? (new Date(m.kickoff).getHours() >= 18 ? 'ce soir' : "aujourd'hui") : formatShortDate(m.kickoff)}</small>
+          </>
+        )}
+      </span>
+      <span class="favcard-teams">
+        <span class={`mrow-team${aw ? ' dim' : hw ? ' win' : ''}`}>
+          <Crest team={m.home} size={22} />
+          <span class="team-name">{m.home.name}</span>
+        </span>
+        <span class={`mrow-team${hw ? ' dim' : aw ? ' win' : ''}`}>
+          <Crest team={m.away} size={22} />
+          <span class="team-name">{m.away.name}</span>
+        </span>
+      </span>
+      {s && (live || done) ? (
+        <span class={`mrow-score tnum${live ? ' live' : ''}`}>
+          <span class={aw ? 'dim' : ''}>{s[0]}</span>
+          <span class={hw ? 'dim' : ''}>{s[1]}</span>
+        </span>
+      ) : (
+        <span class="favcard-comp">{comp?.name}</span>
+      )}
+    </li>
   );
 }

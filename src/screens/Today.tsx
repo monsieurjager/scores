@@ -10,7 +10,7 @@ import { isFavMatch, useFavorites } from '../lib/favorites';
 import { effectiveComp, matchesFilter, type SportFilter } from '../lib/filters';
 import { enabledCompetitions, useSettings } from '../lib/settings';
 import { useOnline } from '../hooks/useOnline';
-import { Chips, CompactCard, CompGroup, Empty, HeroLive, Section, Segmented, Skeletons } from '../components/ui';
+import { Chips, CompGroup, FavCard, Empty, HeroLive, Section, Segmented, Skeletons } from '../components/ui';
 import { pushSheet } from '../lib/matchStore';
 import { useGestures } from '../hooks/useGestures';
 import { IconCalendar, IconSearch } from '../components/icons';
@@ -170,7 +170,7 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
           {favMatches.length > 0 && (
             <Section title="Mes équipes">
               {favMatches.map((m) => (
-                <CompactCard key={m.id} m={m} />
+                <FavCard key={m.id} m={m} />
               ))}
             </Section>
           )}

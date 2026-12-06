@@ -31,7 +31,18 @@ export function PlayerSheet({ sport, id, name, team, number, position, canGoBack
   const next = (matches ?? []).filter((m) => m.status === 'live' || (m.status === 'scheduled' && !isStale(m))).slice(0, 3);
   const alerts = getSettings().alerts.enabled;
   return (
-    <Sheet title={sport === 'rugby' ? 'Rugby' : 'Football'} label={name} canGoBack={canGoBack} onBack={onBack}>
+    <Sheet
+      immersive
+      title={sport === 'rugby' ? 'Rugby' : 'Football'}
+      label={name}
+      canGoBack={canGoBack}
+      onBack={onBack}
+      right={
+        <button class={`glass-pill${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle({ key, id, sport, name, team })}>
+          <IconStar filled={on} /> {on ? 'Suivi' : 'Suivre'}
+        </button>
+      }
+    >
       <div class="team-hero2" style={{ '--c1': tint(team.color) }}>
         <span class="player-badge" style={{ background: tint(team.color) }}>
           {number ?? '–'}
@@ -40,9 +51,6 @@ export function PlayerSheet({ sport, id, name, team, number, position, canGoBack
         <p>
           {[sport === 'football' && position ? ROLE[roleOf(position)] : '', team.name].filter(Boolean).join(' · ')}
         </p>
-        <button class={`follow${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle({ key, id, sport, name, team })}>
-          <IconStar filled={on} /> {on ? 'Suivi' : 'Suivre ce joueur'}
-        </button>
         <p class="player-note">
           {on
             ? alerts

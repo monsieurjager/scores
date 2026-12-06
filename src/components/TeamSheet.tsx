@@ -71,7 +71,18 @@ export function TeamSheet({ sport, team, national, canGoBack, onBack }: { sport:
   ];
 
   return (
-    <Sheet title={sport === 'rugby' ? 'Rugby' : 'Football'} label={team.name} canGoBack={canGoBack} onBack={onBack}>
+    <Sheet
+      immersive
+      title={sport === 'rugby' ? 'Rugby' : 'Football'}
+      label={team.name}
+      canGoBack={canGoBack}
+      onBack={onBack}
+      right={
+        <button class={`glass-pill${fav ? ' on' : ''}`} aria-pressed={fav} onClick={() => toggle(toFav(sport, team))}>
+          <IconStar filled={fav} /> {fav ? 'Suivie' : 'Suivre'}
+        </button>
+      }
+    >
       <div class="team-hero2" style={{ '--c1': tint(team.color) }}>
         <Crest team={team} size={88} />
         <h1>{team.name}</h1>
@@ -79,12 +90,9 @@ export function TeamSheet({ sport, team, national, canGoBack, onBack }: { sport:
           {main?.name}
           {row ? ` · ${row.rank}${row.rank === 1 ? 'er' : 'e'} · ${row.points ?? '–'} pts` : ''}
         </p>
-        <button class={`follow${fav ? ' on' : ''}`} aria-pressed={fav} onClick={() => toggle(toFav(sport, team))}>
-          <IconStar filled={fav} /> {fav ? 'Suivie' : 'Suivre'}
-        </button>
       </div>
 
-      <div class="mtabs" role="tablist" aria-label="Sections de l'équipe">
+      <div class="mtabs flat" role="tablist" aria-label="Sections de l'équipe">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
             {t.label}

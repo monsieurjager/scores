@@ -74,7 +74,7 @@ export function CompetitionSheet({ id, canGoBack, onBack }: { id: string; canGoB
   const current = tabs.some((t) => t.id === tab) ? tab : tabs[0]?.id;
 
   return (
-    <Sheet title={comp.sport === 'rugby' ? 'Rugby' : 'Football'} label={comp.name} canGoBack={canGoBack} onBack={onBack}>
+    <Sheet immersive title={comp.sport === 'rugby' ? 'Rugby' : 'Football'} label={comp.name} canGoBack={canGoBack} onBack={onBack}>
       <div class="comp-hero">
         <CompLogo id={comp.id} size={64} />
         <div>
@@ -84,7 +84,7 @@ export function CompetitionSheet({ id, canGoBack, onBack }: { id: string; canGoB
       </div>
 
       {tabs.length > 1 && (
-        <div class="mtabs" role="tablist" aria-label="Sections de la compétition">
+        <div class="mtabs flat" role="tablist" aria-label="Sections de la compétition">
           {tabs.map((t) => (
             <button key={t.id} role="tab" aria-selected={current === t.id} onClick={() => setTab(t.id)}>
               {t.label}
