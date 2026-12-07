@@ -270,7 +270,7 @@ export function HeroLive({ m }: { m: Match }) {
       </div>
       <div class="hero-teams">
         <div class="hero-team">
-          <Crest team={m.home} size={48} />
+          <Crest team={m.home} size={40} />
           <span>{m.home.name}</span>
         </div>
         <div class="hero-score tnum">
@@ -279,7 +279,7 @@ export function HeroLive({ m }: { m: Match }) {
           {s?.[1]}
         </div>
         <div class="hero-team">
-          <Crest team={m.away} size={48} />
+          <Crest team={m.away} size={40} />
           <span>{m.away.name}</span>
         </div>
       </div>
