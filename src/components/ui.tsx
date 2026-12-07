@@ -248,7 +248,7 @@ export function lastEvent(m: Match): string | null {
 const hex = (c: string | undefined, alpha = "d9") => (c && /^[0-9a-f]{6}$/i.test(c) ? `#${c}${alpha}` : `rgba(255,255,255,.08)`);
 
 /** Style des cartes en direct (choix en cours) : ?carte=halo | verre | mix */
-const CARD_STYLE = new URLSearchParams(location.search).get('carte') ?? 'halo';
+const CARD_STYLE = (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('carte') : null) ?? 'halo';
 
 /** Grande carte d'un match en direct (carrousel de l'accueil), aux couleurs des deux équipes. */
 export function HeroLive({ m }: { m: Match }) {
