@@ -733,3 +733,132 @@ button.detail-team:active { transform: scale(.96); }
   border: 1px solid rgba(255, 255, 255, .14);
 }
 .live-list .hero-live.card-mix::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, var(--t1) 0 50%, var(--t2) 50% 100%); }
+
+/* ================================================================ Directions artistiques inspirées d'apps de sport (comparaison) */
+[data-da] .ambient { display: none; }
+[data-da] body { background: var(--bg); }
+[data-da] .live-list .hero-live { color: var(--fg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-da] .live-list .hero-live::before { display: none; }
+[data-da] .live-list .hero-comp { color: var(--sub); }
+[data-da] .live-list .hero-scorers { color: var(--sub); }
+[data-da] .live-list .hero-team .crest { filter: none; }
+
+/* ---------- Apple Sports : noir, cartes unies, gros chiffres, couleur en simple teinte ---------- */
+:root[data-da='apple'][data-theme] { --bg: #000; --fg: #fff; --sub: #8e8e93; --glass: #1c1c1e; --edge: transparent; --shadow: none; --pill-on: #fff; --pill-on-fg: #000; --live: #ff453a; }
+[data-da='apple'] .large-title h1 { font-size: 34px; letter-spacing: -.02em; }
+[data-da='apple'] .day { border: 0; background: transparent; width: 44px; }
+[data-da='apple'] .day[aria-pressed='true'] { background: #fff; color: #000; }
+[data-da='apple'] .day[aria-pressed='true'] small { color: #000; }
+[data-da='apple'] .segmented { background: #1c1c1e; border: 0; border-radius: 10px; padding: 2px; }
+[data-da='apple'] .segmented-thumb { border-radius: 8px; background: #636366; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--n)); }
+[data-da='apple'] .segmented button[aria-selected='true'] { color: #fff; }
+[data-da='apple'] .segmented button { height: 30px; }
+[data-da='apple'] .section-title { text-transform: none; letter-spacing: -.01em; font-size: 22px; color: var(--fg); margin-left: 2px; }
+[data-da='apple'] .section-title.is-live { color: var(--fg); }
+[data-da='apple'] .live-list .hero-live { border: 0; border-radius: 22px; background: linear-gradient(90deg, color-mix(in srgb, var(--t1) 22%, #1c1c1e), #1c1c1e 45%, #1c1c1e 55%, color-mix(in srgb, var(--t2) 22%, #1c1c1e)); }
+[data-da='apple'] .live-list .hero-score { font-size: 46px; font-weight: 700; }
+[data-da='apple'] .live-list .hero-score span { opacity: .25; }
+[data-da='apple'] .cgroup { border: 0; border-radius: 22px; }
+[data-da='apple'] .cgroup-head { border-bottom-color: #2c2c2e; }
+
+/* ---------- FotMob : gris anthracite, listes denses, accent vert ---------- */
+:root[data-da='fotmob'][data-theme] { --bg: #111111; --fg: #f2f2f2; --sub: #9b9b9b; --glass: #1e1e1e; --edge: #2a2a2a; --shadow: none; --pill-on: #16c66b; --pill-on-fg: #04210f; --live: #ff4d4d; }
+[data-da='fotmob'] .large-title h1 { font-size: 30px; }
+[data-da='fotmob'] .day { border-radius: 10px; height: 50px; width: 44px; background: #1e1e1e; border: 0; }
+[data-da='fotmob'] .segmented { background: #1e1e1e; border: 0; border-radius: 10px; }
+[data-da='fotmob'] .segmented-thumb { border-radius: 7px; }
+[data-da='fotmob'] .section-title { font-size: 12px; letter-spacing: .04em; }
+[data-da='fotmob'] .live-list .hero-live { background: #1e1e1e; border: 1px solid #2a2a2a; border-left: 3px solid var(--t1); border-radius: 12px; padding: 10px 14px 14px; }
+[data-da='fotmob'] .live-list .hero-team { font-size: 13.5px; }
+[data-da='fotmob'] .live-list .hero-team .crest { --s: 34px !important; width: 34px; height: 34px; }
+[data-da='fotmob'] .live-list .hero-score { font-size: 32px; font-weight: 700; }
+[data-da='fotmob'] .live-list .hero-head .clock { background: transparent; color: #16c66b; padding: 0; }
+[data-da='fotmob'] .live-list .hero-head .clock .live-dot { background: #16c66b; }
+[data-da='fotmob'] .live-list .hero-bar span { background: #16c66b; }
+[data-da='fotmob'] .live-list { gap: 8px; }
+[data-da='fotmob'] .cgroup { border-radius: 12px; margin-top: 10px; }
+[data-da='fotmob'] .cgroup-head { padding: 10px 14px; }
+[data-da='fotmob'] .mrow { padding: 8px 14px; }
+[data-da='fotmob'] .mrow-team { font-size: 14px; }
+[data-da='fotmob'] .mrow-score { font-size: 14px; }
+
+/* ---------- The Athletic : clair et calme, titres à empattements, filets fins ---------- */
+:root[data-da='athletic'][data-theme] { --bg: #f6f4ef; --fg: #121212; --sub: #6b6862; --glass: #ffffff; --edge: #e3dfd6; --shadow: none; --pill-on: #121212; --pill-on-fg: #fff; --live: #c2410c; }
+[data-da='athletic'] .large-title h1, [data-da='athletic'] .section-title, [data-da='athletic'] .cgroup-name { font-family: 'Newsreader', Georgia, serif; }
+[data-da='athletic'] .large-title h1 { font-size: 38px; font-weight: 600; letter-spacing: -.01em; }
+[data-da='athletic'] .section-title { text-transform: none; letter-spacing: 0; font-size: 22px; font-weight: 600; color: var(--fg); }
+[data-da='athletic'] .section-title.is-live { color: var(--live); }
+[data-da='athletic'] .day { border-radius: 6px; background: transparent; border: 1px solid var(--edge); }
+[data-da='athletic'] .segmented, [data-da='athletic'] .glass { background: #fff; border: 1px solid var(--edge); }
+[data-da='athletic'] .segmented { border-radius: 8px; }
+[data-da='athletic'] .segmented-thumb { border-radius: 5px; }
+[data-da='athletic'] .live-list .hero-live { background: #fff; border: 1px solid var(--edge); border-top: 3px solid var(--fg); border-radius: 4px; }
+[data-da='athletic'] .live-list .hero-score { font-size: 40px; font-weight: 700; }
+[data-da='athletic'] .live-list .hero-score span { opacity: .25; }
+[data-da='athletic'] .live-list .hero-head .clock { background: transparent; color: var(--live); padding: 0; }
+[data-da='athletic'] .live-list .hero-head .clock .live-dot { background: var(--live); }
+[data-da='athletic'] .live-list .hero-bar { background: #ece8df; }
+[data-da='athletic'] .live-list .hero-bar span { background: var(--fg); }
+[data-da='athletic'] .cgroup { border-radius: 4px; }
+[data-da='athletic'] .cgroup-name { font-size: 18px; }
+[data-da='athletic'] .tabbar { background: #fff; border: 1px solid var(--edge); }
+
+/* ---------- theScore : sombre et net, petites capitales, couleurs en filet ---------- */
+:root[data-da='score'][data-theme] { --bg: #0a0c11; --fg: #f4f6fb; --sub: #8a93a8; --glass: #141823; --edge: #222838; --shadow: none; --pill-on: #2f6bff; --pill-on-fg: #fff; --live: #ff3b4f; }
+[data-da='score'] body, [data-da='score'] .large-title h1, [data-da='score'] .hero-live, [data-da='score'] .cgroup { font-family: 'Inter Tight', -apple-system, sans-serif; }
+[data-da='score'] .large-title h1 { font-size: 34px; font-weight: 800; }
+[data-da='score'] .day { border-radius: 12px; }
+[data-da='score'] .segmented { border-radius: 12px; }
+[data-da='score'] .segmented-thumb { border-radius: 9px; }
+[data-da='score'] .live-list .hero-live { background: #141823; border: 1px solid #222838; border-radius: 16px; }
+[data-da='score'] .live-list .hero-live::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--t1) 0 50%, var(--t2) 50% 100%); }
+[data-da='score'] .live-list .hero-comp { text-transform: uppercase; letter-spacing: .08em; font-size: 11px; font-weight: 700; }
+[data-da='score'] .live-list .hero-team { text-transform: uppercase; letter-spacing: .02em; font-weight: 800; }
+[data-da='score'] .live-list .hero-score { font-size: 44px; font-weight: 800; }
+[data-da='score'] .live-list .hero-bar span { background: #2f6bff; }
+[data-da='score'] .cgroup { border-radius: 16px; }
+[data-da='score'] .cgroup-name { text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }
+
+/* ---------- Carte de scores Google : blanc, bordures grises, accent bleu ---------- */
+:root[data-da='google'][data-theme] { --bg: #ffffff; --fg: #202124; --sub: #5f6368; --glass: #ffffff; --edge: #dadce0; --shadow: none; --pill-on: #1a73e8; --pill-on-fg: #fff; --live: #d93025; }
+[data-da='google'] body, [data-da='google'] .large-title h1, [data-da='google'] .hero-live, [data-da='google'] .cgroup, [data-da='google'] button { font-family: 'Roboto', Arial, sans-serif; }
+[data-da='google'] .large-title h1 { font-size: 30px; font-weight: 500; letter-spacing: 0; }
+[data-da='google'] .day { border-radius: 20px; height: 52px; }
+[data-da='google'] .segmented, [data-da='google'] .glass { background: #fff; border: 1px solid var(--edge); }
+[data-da='google'] .section-title { text-transform: none; letter-spacing: 0; font-size: 16px; font-weight: 500; color: var(--fg); }
+[data-da='google'] .section-title.is-live { color: var(--live); }
+[data-da='google'] .live-list .hero-live { background: #fff; border: 1px solid var(--edge); border-radius: 12px; }
+[data-da='google'] .live-list .hero-team { font-weight: 500; }
+[data-da='google'] .live-list .hero-score { font-size: 40px; font-weight: 400; }
+[data-da='google'] .live-list .hero-score span { opacity: .4; }
+[data-da='google'] .live-list .hero-head .clock { background: transparent; color: var(--live); padding: 0; font-weight: 500; }
+[data-da='google'] .live-list .hero-head .clock .live-dot { background: var(--live); }
+[data-da='google'] .live-list .hero-bar { background: #e8eaed; }
+[data-da='google'] .live-list .hero-bar span { background: #1a73e8; }
+[data-da='google'] .cgroup { border-radius: 12px; }
+[data-da='google'] .tabbar { background: #fff; border: 1px solid var(--edge); }
+:root[data-da] .day[aria-pressed='true'] { background: var(--pill-on); color: var(--pill-on-fg); border-color: transparent; }
+:root[data-da] .day[aria-pressed='true'] small { color: inherit; opacity: .8; }
+
+/* ---------------------------------------------------------------- Carte horizontale « à la Apple Sports » */
+.sc { list-style: none; position: relative; overflow: hidden; border-radius: 20px; padding: 12px 14px 14px; background: var(--glass); cursor: pointer; }
+.sc:active { transform: scale(.99); }
+.sc-top { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--sub); margin-bottom: 8px; }
+.sc-main { display: grid; grid-template-columns: minmax(0, 1fr) auto 64px auto minmax(0, 1fr); align-items: center; gap: 6px; }
+.sc-team { display: grid; justify-items: center; gap: 5px; min-width: 0; font-size: 13px; font-weight: 600; }
+.sc-team span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-team .crest { filter: none; }
+.sc-score { font-size: 40px; font-weight: 700; letter-spacing: -.03em; line-height: 1; min-width: 28px; text-align: center; }
+.sc-score.lose, .sc-team.lose span { color: var(--sub); }
+.sc-mid { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.sc-live { padding: 3px 8px; border-radius: 8px; background: var(--live); color: #fff; font-size: 12px; font-weight: 800; }
+.sc-status { font-size: 13px; font-weight: 700; color: var(--sub); }
+.sc-time { font-size: 17px; font-weight: 700; }
+.sc-date { font-size: 11px; color: var(--sub); }
+.sc-scorers { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; font-size: 11.5px; color: var(--sub); text-align: center; }
+.sc-scorers p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: color-mix(in srgb, var(--fg) 10%, transparent); }
+.sc-bar span { display: block; height: 100%; background: var(--live); }
+.sc.is-live { background: linear-gradient(90deg, color-mix(in srgb, var(--t1) 18%, var(--glass)), var(--glass) 40%, var(--glass) 60%, color-mix(in srgb, var(--t2) 18%, var(--glass))); }
+.sc-group { display: flex; align-items: center; gap: 8px; margin: 0 0 10px 2px; font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: var(--fg); }
+.sc-group svg { color: var(--sub); }

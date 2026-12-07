@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Match } from '../types';
-import { COMPETITIONS, SPORTS, isNational } from '../config/competitions';
+import { COMPETITIONS, SPORTS, competitionById, isNational } from '../config/competitions';
 import { addDays, dayKeyOf, todayKey } from '../lib/date';
 import { DayStrip } from '../components/DayStrip';
 import { isStale } from '../lib/matchStats';
@@ -10,7 +10,7 @@ import { isFavMatch, useFavorites } from '../lib/favorites';
 import { effectiveComp, matchesFilter, type SportFilter } from '../lib/filters';
 import { enabledCompetitions, useSettings } from '../lib/settings';
 import { useOnline } from '../hooks/useOnline';
-import { Chips, CompGroup, FavCard, Empty, HeroLive, Section, Segmented, Skeletons } from '../components/ui';
+import { Chips, CompGroup, CompLogo, FavCard, Empty, HeroLive, ScoreCard, Section, Segmented, Skeletons } from '../components/ui';
 import { pushSheet } from '../lib/matchStore';
 import { useGestures } from '../hooks/useGestures';
 import { IconCalendar, IconSearch } from '../components/icons';
@@ -24,6 +24,9 @@ const initialDay = () => {
   dayParamUsed = true;
   return d;
 };
+
+/** Forme des cartes (comparaison) : ?forme=1 (direct en cartes horizontales) | 2 (tous les matchs). */
+const FORME = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('forme')) || 2 : 2;
 
 export function Today({ onUpcoming }: { onUpcoming: () => void }) {
   const [dayKey, setDayKey] = useState(initialDay);
@@ -146,9 +149,7 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
                 En direct
               </h2>
               <ul class="live-list">
-                {liveAll.map((m) => (
-                  <HeroLive key={m.id} m={m} />
-                ))}
+                {liveAll.map((m) => (FORME ? <ScoreCard key={m.id} m={m} /> : <HeroLive key={m.id} m={m} />))}
               </ul>
             </section>
           )}
@@ -159,9 +160,26 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
               ))}
             </Section>
           )}
-          {groups.map((g) => (
-            <CompGroup key={g.id} id={g.id} matches={g.matches} onOpen={() => pushSheet({ type: 'comp', id: g.id })} />
-          ))}
+          {groups.map((g) =>
+            FORME === 2 ? (
+              <section class="section" key={g.id}>
+                <button class="sc-group" onClick={() => pushSheet({ type: 'comp', id: g.id })}>
+                  <CompLogo id={g.id} size={20} />
+                  <span>{competitionById(g.id)?.name}</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                    <path d="M9 5l7 7-7 7" />
+                  </svg>
+                </button>
+                <ul class="live-list">
+                  {g.matches.map((m) => (
+                    <ScoreCard key={m.id} m={m} withComp={false} />
+                  ))}
+                </ul>
+              </section>
+            ) : (
+              <CompGroup key={g.id} id={g.id} matches={g.matches} onOpen={() => pushSheet({ type: 'comp', id: g.id })} />
+            ),
+          )}
         </div>
       </main>
     </>

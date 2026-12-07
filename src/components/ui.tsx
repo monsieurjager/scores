@@ -410,3 +410,68 @@ export function FavCard({ m }: { m: Match }) {
   );
 }
 
+
+/**
+ * Carte de match « à la Apple Sports » : horizontale et compacte.
+ * Écussons sur les bords, scores en grand près du centre, statut au milieu, buteurs en petit dessous.
+ */
+export function ScoreCard({ m, withComp = true }: { m: Match; withComp?: boolean }) {
+  const comp = competitionById(m.competitionId);
+  const s = scoreOf(m);
+  const sport = comp?.sport ?? 'football';
+  const live = m.status === 'live';
+  const done = m.status === 'finished';
+  const started = (live || done) && s;
+  const hs = started ? scorers(m.events ?? [], m.home.id, sport) : [];
+  const as = started ? scorers(m.events ?? [], m.away.id, sport) : [];
+  const lose = (side: 'home' | 'away') => done && s && (side === 'home' ? s[0] < s[1] : s[1] < s[0]);
+  const label = (t: Team) => (t.name.length <= 15 ? t.name : t.short || t.name);
+  const p = progressOf(m, sport);
+  return (
+    <li class={`sc${live ? ' is-live' : ''}`} style={{ '--t1': hex(m.home.color, 'ff'), '--t2': hex(m.away.color, 'ff') }} aria-label={`${m.home.name} contre ${m.away.name}, détail du match`} {...openProps(m.id)}>
+      {withComp && (
+        <div class="sc-top">
+          <CompLogo id={m.competitionId} size={14} />
+          <span>{comp?.name}</span>
+        </div>
+      )}
+      <div class="sc-main">
+        <div class={`sc-team${lose('home') ? ' lose' : ''}`}>
+          <Crest team={m.home} size={42} />
+          <span>{label(m.home)}</span>
+        </div>
+        <span class={`sc-score tnum${lose('home') ? ' lose' : ''}`}>{started ? s![0] : ''}</span>
+        <div class="sc-mid">
+          {live ? (
+            <span class="sc-live tnum">{m.clock}</span>
+          ) : done ? (
+            <span class="sc-status">Fin</span>
+          ) : m.status === 'postponed' ? (
+            <span class="sc-status">Reporté</span>
+          ) : (
+            <>
+              <span class="sc-time tnum">{formatTime(m.kickoff).replace(' h ', ':').replace(' h', ':00')}</span>
+              <span class="sc-date">{formatShortDate(m.kickoff)}</span>
+            </>
+          )}
+        </div>
+        <span class={`sc-score tnum${lose('away') ? ' lose' : ''}`}>{started ? s![1] : ''}</span>
+        <div class={`sc-team${lose('away') ? ' lose' : ''}`}>
+          <Crest team={m.away} size={42} />
+          <span>{label(m.away)}</span>
+        </div>
+      </div>
+      {(hs.length > 0 || as.length > 0) && (
+        <div class="sc-scorers">
+          <p>{hs.join(' · ')}</p>
+          <p>{as.join(' · ')}</p>
+        </div>
+      )}
+      {live && (
+        <div class="sc-bar" aria-hidden="true">
+          <span style={{ width: `${p * 100}%` }} />
+        </div>
+      )}
+    </li>
+  );
+}
