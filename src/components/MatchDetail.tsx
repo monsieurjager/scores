@@ -152,6 +152,8 @@ function Flow({ m, events, sport }: { m: Match; events: MatchEvent[]; sport: Spo
   );
 }
 
+const share = (x: number, y: number) => (x + y > 0 ? Math.round((x / (x + y)) * 100) : 0);
+
 function StatRows({ summary, stats, keys }: { summary?: MatchSummary; stats?: MatchSummary['stats']; keys?: string[] }) {
   const LOWER = new Set(['foulsCommitted', 'offsides', 'yellow', 'red']);
   const all = stats ?? summary?.stats ?? [];
@@ -166,6 +168,10 @@ function StatRows({ summary, stats, keys }: { summary?: MatchSummary; stats?: Ma
             <span class={`srow-v tnum${better(st.home, st.away) ? ' lead' : ''}`}>{st.home}{unit}</span>
             <span class="srow-l">{st.label}</span>
             <span class={`srow-v tnum${better(st.away, st.home) ? ' lead' : ''}`}>{st.away}{unit}</span>
+            <span class="srow-bar" aria-hidden="true">
+              <i class={`h${better(st.home, st.away) ? ' lead' : ''}`} style={{ width: `${share(st.home, st.away)}%` }} />
+              <i class={`a${better(st.away, st.home) ? ' lead' : ''}`} style={{ width: `${share(st.away, st.home)}%` }} />
+            </span>
           </div>
         );
       })}
@@ -334,7 +340,7 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
     ...(lineups ? [{ id: 'compos' as Tab, label: 'Compos' }] : []),
     ...((summary && summary.stats.length > 0) || rugbyStats.length > 0 ? [{ id: 'stats' as Tab, label: 'Stats' }] : []),
     ...(standings ? [{ id: 'classement' as Tab, label: 'Classement' }] : []),
-    ...(summary && (summary.form || summary.h2h.length > 0) ? [{ id: 'h2h' as Tab, label: 'Face-à-face' }] : []),
+    ...(summary && (summary.form || summary.h2h.length > 0) ? [{ id: 'h2h' as Tab, label: 'Duels' }] : []),
   ];
   const current = tabs.some((t) => t.id === tab) ? tab : 'resume';
   const hs = scorers(events, m.home.id, sport);

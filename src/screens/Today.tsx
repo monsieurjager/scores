@@ -10,7 +10,7 @@ import { isFavMatch, useFavorites } from '../lib/favorites';
 import { effectiveComp, matchesFilter, type SportFilter } from '../lib/filters';
 import { enabledCompetitions, useSettings } from '../lib/settings';
 import { useOnline } from '../hooks/useOnline';
-import { Chips, CompGroup, CompLogo, FavCard, Empty, HeroLive, ScoreCard, Section, Segmented, Skeletons } from '../components/ui';
+import { Chips, CompLogo, Empty, ScoreCard, Section, Segmented, Skeletons } from '../components/ui';
 import { pushSheet } from '../lib/matchStore';
 import { useGestures } from '../hooks/useGestures';
 import { IconCalendar, IconSearch } from '../components/icons';
@@ -26,7 +26,6 @@ const initialDay = () => {
 };
 
 /** Forme des cartes (comparaison) : ?forme=1 (direct en cartes horizontales) | 2 (tous les matchs). */
-const FORME = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('forme')) || 2 : 2;
 
 export function Today({ onUpcoming }: { onUpcoming: () => void }) {
   const [dayKey, setDayKey] = useState(initialDay);
@@ -149,19 +148,21 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
                 En direct
               </h2>
               <ul class="live-list">
-                {liveAll.map((m) => (FORME ? <ScoreCard key={m.id} m={m} /> : <HeroLive key={m.id} m={m} />))}
+                {liveAll.map((m) => (
+                  <ScoreCard key={m.id} m={m} />
+                ))}
               </ul>
             </section>
           )}
           {favMatches.length > 0 && (
             <Section title="Mes équipes">
               {favMatches.map((m) => (
-                <FavCard key={m.id} m={m} />
+                <ScoreCard key={m.id} m={m} />
               ))}
             </Section>
           )}
           {groups.map((g) =>
-            FORME === 2 ? (
+            (
               <section class="section" key={g.id}>
                 <button class="sc-group" onClick={() => pushSheet({ type: 'comp', id: g.id })}>
                   <CompLogo id={g.id} size={20} />
@@ -176,8 +177,6 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
                   ))}
                 </ul>
               </section>
-            ) : (
-              <CompGroup key={g.id} id={g.id} matches={g.matches} onOpen={() => pushSheet({ type: 'comp', id: g.id })} />
             ),
           )}
         </div>

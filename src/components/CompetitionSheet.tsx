@@ -5,7 +5,7 @@ import { provider } from '../providers';
 import { publishMatches, pushSheet } from '../lib/matchStore';
 import { useAsync } from '../hooks/useAsync';
 import { Sheet } from './Sheet';
-import { CompLogo, Crest, HeroLive, MatchRow, Section } from './ui';
+import { CompLogo, Crest, ScoreCard, MatchRow, Section } from './ui';
 import { Standings } from './Standings';
 import { BracketView } from './BracketView';
 
@@ -109,9 +109,9 @@ export function CompetitionSheet({ id, canGoBack, onBack }: { id: string; canGoB
             <span class="live-dot" />
             En direct
           </h2>
-          <ul class="hero-rail">
+          <ul class="live-list">
             {live.map((m) => (
-              <HeroLive key={m.id} m={m} />
+              <ScoreCard key={m.id} m={m} />
             ))}
           </ul>
         </section>

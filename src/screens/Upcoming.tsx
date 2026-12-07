@@ -7,7 +7,8 @@ import { useStored } from '../hooks/useStored';
 import { isFavMatch, useFavorites } from '../lib/favorites';
 import { isFranceMatch, isOtherNation, matchesFilter, type SportFilter } from '../lib/filters';
 import { useSettings } from '../lib/settings';
-import { Chips, CompactCard, Empty, Section, Segmented, Skeletons } from '../components/ui';
+import { Chips, CompGroup, Empty, Segmented, Skeletons } from '../components/ui';
+import { pushSheet } from '../lib/matchStore';
 
 type Kind = 'all' | 'mine' | 'france' | 'nations';
 
@@ -58,13 +59,24 @@ export function Upcoming() {
         </div>
         {all === null && <Skeletons />}
         {all !== null && list.length === 0 && <Empty title="Aucun match à venir" text={kind === 'mine' ? 'Aucun match programmé pour tes équipes favorites.' : 'Rien au programme pour ce filtre.'} />}
-        {[...days].map(([k, ms]) => (
-          <Section key={k} title={dayLong(k)}>
-            {ms.map((m) => (
-              <CompactCard key={m.id} m={m} />
-            ))}
-          </Section>
-        ))}
+        {[...days].map(([k, ms]) => {
+          // Dans chaque jour : un bloc par compétition (logo, nom, horaires)
+          const byComp = new Map<string, Match[]>();
+          for (const m of ms) byComp.set(m.competitionId, [...(byComp.get(m.competitionId) ?? []), m]);
+          return (
+            <section class="section" key={k}>
+              <h2 class="day-title">
+                {dayLong(k)}
+                <small>
+                  {ms.length} match{ms.length > 1 ? 's' : ''}
+                </small>
+              </h2>
+              {[...byComp].map(([cid, list]) => (
+                <CompGroup key={cid} id={cid} matches={list} onOpen={() => pushSheet({ type: 'comp', id: cid })} />
+              ))}
+            </section>
+          );
+        })}
       </main>
     </>
   );

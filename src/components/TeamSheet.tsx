@@ -9,7 +9,7 @@ import { formatShortDate, formatTime } from '../lib/date';
 import { useAsync } from '../hooks/useAsync';
 import { useStandings } from '../hooks/useStandings';
 import { Sheet } from './Sheet';
-import { CompLogo, Crest, HeroLive, MatchRow, Section } from './ui';
+import { CompLogo, Crest, ScoreCard, MatchRow, Section } from './ui';
 import { Standings } from './Standings';
 import { IconStar } from './icons';
 
@@ -119,35 +119,16 @@ export function TeamSheet({ sport, team, national, canGoBack, onBack }: { sport:
                 <span class="live-dot" />
                 En direct
               </h2>
-              <ul class="hero-rail">
+              <ul class="live-list">
                 {live.map((m) => (
-                  <HeroLive key={m.id} m={m} />
+                  <ScoreCard key={m.id} m={m} />
                 ))}
               </ul>
             </section>
           )}
           {nm && (
             <Section title="Prochain match">
-              <li class="next-card" style={{ '--c1': tint(nm.home.color), '--c2': tint(nm.away.color) }} role="button" tabIndex={0} onClick={() => pushSheet({ type: 'match', id: nm.id })}>
-                <div class="next-head">
-                  <span>
-                    <CompLogo id={nm.competitionId} size={16} />
-                    {competitionById(nm.competitionId)?.name}
-                  </span>
-                  <span>{formatShortDate(nm.kickoff)}</span>
-                </div>
-                <div class="next-teams">
-                  <span class="next-team">
-                    <Crest team={nm.home} size={46} />
-                    {nm.home.name}
-                  </span>
-                  <span class="next-time tnum">{formatTime(nm.kickoff)}</span>
-                  <span class="next-team">
-                    <Crest team={nm.away} size={46} />
-                    {nm.away.name}
-                  </span>
-                </div>
-              </li>
+              <ScoreCard m={nm} />
             </Section>
           )}
           {form.length > 0 && (

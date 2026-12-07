@@ -8,7 +8,7 @@ import { isStale } from '../lib/matchStats';
 import { getSettings } from '../lib/settings';
 import { useAsync } from '../hooks/useAsync';
 import { Sheet } from './Sheet';
-import { CompactCard, Crest, Section } from './ui';
+import { Crest, ScoreCard, Section } from './ui';
 import { IconStar } from './icons';
 
 const ROLE = { gk: 'Gardien', def: 'Défenseur', mid: 'Milieu', att: 'Attaquant' } as const;
@@ -71,7 +71,7 @@ export function PlayerSheet({ sport, id, name, team, number, position, canGoBack
       {next.length > 0 && (
         <Section title="Prochains matchs">
           {next.map((m) => (
-            <CompactCard key={m.id} m={m} withDate />
+            <ScoreCard key={m.id} m={m} />
           ))}
         </Section>
       )}

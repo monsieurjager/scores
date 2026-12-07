@@ -5,7 +5,8 @@ import { COMPETITIONS } from '../config/competitions';
 import { useFavorites, isFavMatch, toFav, type Fav } from '../lib/favorites';
 import { useTeams } from '../hooks/useTeams';
 import { useUpcoming } from '../hooks/useUpcoming';
-import { CompactCard, Crest, Empty, Section, sizedLogo } from '../components/ui';
+import { Crest, Empty, ScoreCard, sizedLogo } from '../components/ui';
+import { Group, Row } from '../components/ios';
 import { pushSheet } from '../lib/matchStore';
 import { isNationalTeam } from '../lib/teams';
 import { IconPlus, IconSearch, IconStar } from '../components/icons';
@@ -86,59 +87,83 @@ export function Favorites() {
   const { favs, keys, toggle } = useFavorites();
   const { players, toggle: togglePlayer } = usePlayers();
   const [picking, setPicking] = useState(false);
-  const upcoming = useUpcoming(favs.length > 0);
-  const nextFav = (upcoming ?? []).filter((m) => isFavMatch(m, keys)).slice(0, 8);
+  const upcoming = useUpcoming(favs.length > 0 || players.length > 0);
+  const nextFav = (upcoming ?? []).filter((m) => isFavMatch(m, keys)).slice(0, 6);
+  const openTeam = (f: Fav) => pushSheet({ type: 'team', sport: f.sport, team: { id: f.id, name: f.name, short: f.name.slice(0, 3).toUpperCase(), logo: fixLogo(f.sport, f.id, f.logo, isNationalTeam(f.sport, f.id)), color: f.color }, national: isNationalTeam(f.sport, f.id) });
+  const chevron = (
+    <svg class="ig-chev" width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M1.5 1.5l6 6-6 6" />
+    </svg>
+  );
 
   return (
-    <main class="screen screen-plain">
+    <main class="screen screen-plain favorites">
       <div class="large-title">
         <h1>Favoris</h1>
-        <p>{favs.length > 0 ? `${favs.length} équipe${favs.length > 1 ? 's' : ''}` : 'LEURS MATCHS REMONTENT EN PREMIER'}</p>
       </div>
 
-      {favs.length === 0 ? (
-        <Empty title="Aucune équipe favorite" text="Choisis tes équipes : leurs matchs apparaîtront en premier sur l'écran Scores." action="Ajouter une équipe" onAction={() => setPicking(true)} />
+      {favs.length === 0 && players.length === 0 ? (
+        <Empty title="Aucun favori" text="Choisis tes équipes : leurs matchs remontent en premier sur l'écran Scores, et tu peux recevoir leurs alertes." action="Ajouter une équipe" onAction={() => setPicking(true)} />
       ) : (
         <>
-          <Section title="Mes équipes">
-            {favs.map((f: Fav) => (
-              <li class="card team-row" key={f.key}>
-                <button class="team-row-open" onClick={() => pushSheet({ type: 'team', sport: f.sport, team: { id: f.id, name: f.name, short: f.name.slice(0, 3).toUpperCase(), logo: f.logo, color: f.color }, national: isNationalTeam(f.sport, f.id) })} aria-label={`Fiche de ${f.name}`}>
-                  <TeamLogo logo={fixLogo(f.sport, f.id, f.logo, isNationalTeam(f.sport, f.id))} name={f.name} />
-                  <span class="team-row-text">
-                    <span class="team-name">{f.name}</span>
-                    <span class="muted small">{sportLabel(f)}</span>
-                  </span>
-                </button>
-                <StarButton on label={`Retirer ${f.name} des favoris`} onClick={() => toggle(f)} />
-              </li>
-            ))}
-          </Section>
-          <button class="btn add-btn" onClick={() => setPicking(true)}>
-            <IconPlus /> Ajouter une équipe
-          </button>
-          <Section title="Mes joueurs">
-            {players.length === 0 && <li class="card note-card">Pour suivre un joueur, touche-le sur une composition, dans un effectif ou parmi les meilleurs buteurs.</li>}
-            {players.map((pl) => (
-              <li class="card team-row" key={pl.key}>
-                <button class="team-row-open" onClick={() => pushSheet({ type: 'player', sport: pl.sport, id: pl.id, name: pl.name, team: pl.team })} aria-label={`Fiche de ${pl.name}`}>
-                  <Crest team={pl.team} size={32} />
-                  <span class="team-row-text">
-                    <span class="team-name">{pl.name}</span>
-                    <span class="muted small">{pl.team.name}</span>
-                  </span>
-                </button>
-                <StarButton on label={`Ne plus suivre ${pl.name}`} onClick={() => togglePlayer(pl)} />
-              </li>
-            ))}
-          </Section>
           {nextFav.length > 0 && (
-            <Section title="Prochains matchs">
-              {nextFav.map((m) => (
-                <CompactCard key={m.id} m={m} withDate />
-              ))}
-            </Section>
+            <section class="section">
+              <h2 class="section-title">Prochains matchs</h2>
+              <ul class="live-list">
+                {nextFav.map((m) => (
+                  <ScoreCard key={m.id} m={m} />
+                ))}
+              </ul>
+            </section>
           )}
+
+          <Group title={`Mes équipes · ${favs.length}`}>
+            {favs.map((f: Fav) => (
+              <Row
+                key={f.key}
+                icon={<TeamLogo logo={fixLogo(f.sport, f.id, f.logo, isNationalTeam(f.sport, f.id))} name={f.name} />}
+                label={f.name}
+                detail={sportLabel(f)}
+                onClick={() => openTeam(f)}
+                right={
+                  <span class="ig-right" onClick={(e) => e.stopPropagation()}>
+                    <StarButton on label={`Retirer ${f.name} des favoris`} onClick={() => toggle(f)} />
+                  </span>
+                }
+              />
+            ))}
+            <Row
+              icon={
+                <span class="ig-ico" style={{ background: '#0a84ff' }} aria-hidden="true">
+                  <IconPlus />
+                </span>
+              }
+              label="Ajouter une équipe"
+              tone="action"
+              onClick={() => setPicking(true)}
+            />
+          </Group>
+
+          <Group title={`Mes joueurs · ${players.length}`} footer={players.length === 0 ? 'Pour suivre un joueur, touche-le sur une composition, dans un effectif ou parmi les meilleurs buteurs.' : 'Tu es alerté de leurs buts et essais, même quand tu ne suis pas leur équipe.'}>
+            {players.length === 0 ? (
+              <Row icon={<span class="ig-ico" style={{ background: '#636366' }} aria-hidden="true">{chevron}</span>} label="Aucun joueur suivi" />
+            ) : (
+              players.map((pl) => (
+                <Row
+                  key={pl.key}
+                  icon={<Crest team={pl.team} size={30} />}
+                  label={pl.name}
+                  detail={pl.team.name}
+                  onClick={() => pushSheet({ type: 'player', sport: pl.sport, id: pl.id, name: pl.name, team: pl.team })}
+                  right={
+                    <span class="ig-right" onClick={(e) => e.stopPropagation()}>
+                      <StarButton on label={`Ne plus suivre ${pl.name}`} onClick={() => togglePlayer(pl)} />
+                    </span>
+                  }
+                />
+              ))
+            )}
+          </Group>
         </>
       )}
 

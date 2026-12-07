@@ -83,75 +83,10 @@ export function Crest({ team, size }: { team: Team; size: number }) {
   );
 }
 
+const hex = (c: string | undefined, alpha = 'd9') => (c && /^[0-9a-f]{6}$/i.test(c) ? `#${c}${alpha}` : `rgba(255,255,255,.08)`);
 const scoreOf = (m: Match) => (m.homeScore != null && m.awayScore != null ? ([m.homeScore, m.awayScore] as const) : null);
 
-/** Carte « grande » pour un match en direct, avec une lueur à la couleur de l'équipe à domicile. */
-export function LiveCard({ m }: { m: Match }) {
-  const comp = competitionById(m.competitionId);
-  const s = scoreOf(m);
-  return (
-    <li class="card card-live" style={{ '--glow': m.home.color ? `#${m.home.color}` : 'transparent' }} aria-label={`${m.home.name} contre ${m.away.name}, détail du match`} {...openProps(m.id)}>
-      <div class="card-head">
-        <span class="clock tnum">
-          <span class="live-dot" />
-          {m.clock}
-        </span>
-        <span class="muted">{comp?.name}</span>
-      </div>
-      <div class="lines">
-        <div class="team big">
-          <Crest team={m.home} size={36} />
-          <span class="team-name">{m.home.name}</span>
-          <span class="score tnum">{s?.[0]}</span>
-        </div>
-        <div class="team big">
-          <Crest team={m.away} size={36} />
-          <span class="team-name">{m.away.name}</span>
-          <span class="score tnum">{s?.[1]}</span>
-        </div>
-      </div>
-    </li>
-  );
-}
 
-/** Carte compacte : à venir (heure à droite) ou terminé (scores à droite). */
-export function CompactCard({ m, withDate = false }: { m: Match; withDate?: boolean }) {
-  const comp = competitionById(m.competitionId);
-  const s = scoreOf(m);
-  const done = m.status === 'finished';
-  const homeWon = done && s != null && s[0] > s[1];
-  const awayWon = done && s != null && s[1] > s[0];
-  return (
-    <li class="card card-compact" aria-label={`${m.home.name} contre ${m.away.name}, détail du match`} {...openProps(m.id)}>
-      <div class="lines">
-        <div class={`team${awayWon ? ' dim' : ''}`}>
-          <Crest team={m.home} size={28} />
-          <span class="team-name">{m.home.name}</span>
-          {done && s && <span class={`score small tnum${awayWon ? ' dim' : ''}`}>{s[0]}</span>}
-        </div>
-        <div class={`team${homeWon ? ' dim' : ''}`}>
-          <Crest team={m.away} size={28} />
-          <span class="team-name">{m.away.name}</span>
-          {done && s && <span class={`score small tnum${homeWon ? ' dim' : ''}`}>{s[1]}</span>}
-        </div>
-      </div>
-      <div class="meta">
-        {done ? (
-          <span class="meta-main">Terminé</span>
-        ) : m.status === 'postponed' ? (
-          <span class="meta-main">Reporté</span>
-        ) : isStale(m) ? (
-          <span class="meta-main stale">Score n.c.</span>
-        ) : withDate ? (
-          <span class="meta-main date">{formatShortDate(m.kickoff)}</span>
-        ) : (
-          <span class="meta-main tnum">{formatTime(m.kickoff)}</span>
-        )}
-        <span class="muted">{withDate ? `${formatTime(m.kickoff)} · ${comp?.name ?? ''}` : comp?.name}</span>
-      </div>
-    </li>
-  );
-}
 
 export function Section({ title, live = false, children }: { title: string; live?: boolean; children: ComponentChildren }) {
   return (
@@ -216,9 +151,23 @@ export function Empty({ title, text, action, onAction, error = false }: { title:
 // ---------------------------------------------------------------- Accueil (refonte)
 
 /** Logo de compétition sur une pastille claire (lisible en mode sombre) ; ballon générique sinon. */
+/** Monogrammes des compétitions sans logo ESPN (rugby). */
+const COMP_MARK: Record<string, [string, string]> = {
+  top14: ['T14', '#0b2a5b'], rcc: ['CC', '#1d3f8f'], rchc: ['ChC', '#0f6a4e'],
+  six: ['6N', '#14365f'], nations: ['NC', '#3a2a73'], tests: ['XV', '#1b3a6b'], rwc: ['CM', '#8a6a1f'],
+};
+
 export function CompLogo({ id, size = 22 }: { id: string; size?: number }) {
   const comp = competitionById(id);
   const [failed, setFailed] = useState(false);
+  const mark = COMP_MARK[id];
+  if ((!comp?.logo || failed) && mark) {
+    return (
+      <span class="comp-logo mark" style={{ '--s': `${size}px`, background: mark[1] }} aria-hidden="true">
+        <b style={{ fontSize: `${Math.round(size * (mark[0].length > 2 ? 0.34 : 0.42))}px` }}>{mark[0]}</b>
+      </span>
+    );
+  }
   return (
     <span class="comp-logo" style={{ '--s': `${size}px` }} aria-hidden="true">
       {comp?.logo && !failed ? <img src={sizedLogo(comp.logo, size)} alt="" crossOrigin="anonymous" onError={() => setFailed(true)} onLoad={(e) => (e.currentTarget as HTMLImageElement).naturalWidth === 0 && setFailed(true)} /> : <IconBall />}
@@ -236,78 +185,10 @@ export function progressOf(m: Match, sport: 'football' | 'rugby'): number {
   return Math.max(0.02, Math.min(1, n / total));
 }
 
-const SCORE_LABEL: Record<string, string> = { goal: 'But', penalty: 'But (pen.)', owngoal: 'CSC', try: 'Essai', conversion: 'Transformation', penaltygoal: 'Pénalité', dropgoal: 'Drop', penaltytry: 'Essai de pénalité' };
 
-/** Dernier fait marquant d'un match : « But · O. Dembélé 64' ». */
-export function lastEvent(m: Match): string | null {
-  const e = [...(m.events ?? [])].reverse().find((x) => x.points > 0 || x.kind === 'goal' || x.kind === 'penalty' || x.kind === 'owngoal');
-  if (!e) return null;
-  return `${SCORE_LABEL[e.kind] ?? 'Points'} · ${e.player ?? (e.teamId === m.home.id ? m.home.name : m.away.name)} ${e.clock}`;
-}
 
-const hex = (c: string | undefined, alpha = "d9") => (c && /^[0-9a-f]{6}$/i.test(c) ? `#${c}${alpha}` : `rgba(255,255,255,.08)`);
 
-/** Style des cartes en direct (choix en cours) : ?carte=halo | verre | mix */
-const CARD_STYLE = (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('carte') : null) ?? 'halo';
 
-/** Grande carte d'un match en direct (carrousel de l'accueil), aux couleurs des deux équipes. */
-export function HeroLive({ m }: { m: Match }) {
-  const comp = competitionById(m.competitionId);
-  const s = scoreOf(m);
-  const p = progressOf(m, comp?.sport ?? 'football');
-  // Tous les buteurs de chaque équipe : ce qui est affiché correspond toujours au score
-  const sport = comp?.sport ?? 'football';
-  const hs = scorers(m.events ?? [], m.home.id, sport);
-  const as = scorers(m.events ?? [], m.away.id, sport);
-  return (
-    <li class={`hero-live card-${CARD_STYLE}`} style={{ '--c1': hex(m.home.color), '--c2': hex(m.away.color, '99'), '--t1': hex(m.home.color, 'ff'), '--t2': hex(m.away.color, 'ff') }} aria-label={`${m.home.name} ${s?.[0] ?? ''} – ${s?.[1] ?? ''} ${m.away.name}, ${m.clock}, détail du match`} {...openProps(m.id)}>
-      <div class="hero-head">
-        <span class="hero-comp">
-          <CompLogo id={m.competitionId} size={16} />
-          {comp?.name}
-        </span>
-        <span class="clock tnum">
-          <span class="live-dot" />
-          {m.clock}
-        </span>
-      </div>
-      <div class="hero-teams">
-        <div class="hero-team">
-          <Crest team={m.home} size={40} />
-          <span>{m.home.name}</span>
-        </div>
-        <div class="hero-score tnum">
-          {s?.[0]}
-          <span>–</span>
-          {s?.[1]}
-        </div>
-        <div class="hero-team">
-          <Crest team={m.away} size={40} />
-          <span>{m.away.name}</span>
-        </div>
-      </div>
-      <div class="hero-bar" aria-hidden="true">
-        <span style={{ width: `${p * 100}%` }} />
-      </div>
-      {(hs.length > 0 || as.length > 0) && (
-        <div class="hero-scorers">
-          <p>
-            {hs.slice(0, 3).map((t) => (
-              <span key={t}>{t}</span>
-            ))}
-            {hs.length > 3 && <span>+{hs.length - 3}</span>}
-          </p>
-          <p>
-            {as.slice(0, 3).map((t) => (
-              <span key={t}>{t}</span>
-            ))}
-            {as.length > 3 && <span>+{as.length - 3}</span>}
-          </p>
-        </div>
-      )}
-    </li>
-  );
-}
 
 /** Ligne de match dans un bloc de compétition : statut à gauche, équipes, scores à droite. */
 export function MatchRow({ m }: { m: Match }) {
@@ -365,50 +246,6 @@ export function CompGroup({ id, matches, onOpen }: { id: string; matches: Match[
   );
 }
 
-/** Carte « Mes équipes » (maquette) : heure ou statut à gauche, équipes au centre, compétition et score à droite. */
-export function FavCard({ m }: { m: Match }) {
-  const comp = competitionById(m.competitionId);
-  const s = scoreOf(m);
-  const live = m.status === 'live';
-  const done = m.status === 'finished';
-  const today = new Date(m.kickoff).toDateString() === new Date().toDateString();
-  const hw = done && s && s[0] > s[1];
-  const aw = done && s && s[1] > s[0];
-  return (
-    <li class="favcard" aria-label={`${m.home.name} contre ${m.away.name}, détail du match`} {...openProps(m.id)}>
-      <span class={`favcard-when${live ? ' live' : ''}`}>
-        {live ? (
-          <b class="tnum">{m.clock}</b>
-        ) : done ? (
-          <b>Fin</b>
-        ) : (
-          <>
-            <b class="tnum">{formatTime(m.kickoff).replace(' h 00', ' h')}</b>
-            <small>{today ? (new Date(m.kickoff).getHours() >= 18 ? 'ce soir' : "aujourd'hui") : formatShortDate(m.kickoff)}</small>
-          </>
-        )}
-      </span>
-      <span class="favcard-teams">
-        <span class={`mrow-team${aw ? ' dim' : hw ? ' win' : ''}`}>
-          <Crest team={m.home} size={22} />
-          <span class="team-name">{m.home.name}</span>
-        </span>
-        <span class={`mrow-team${hw ? ' dim' : aw ? ' win' : ''}`}>
-          <Crest team={m.away} size={22} />
-          <span class="team-name">{m.away.name}</span>
-        </span>
-      </span>
-      {s && (live || done) ? (
-        <span class={`mrow-score tnum${live ? ' live' : ''}`}>
-          <span class={aw ? 'dim' : ''}>{s[0]}</span>
-          <span class={hw ? 'dim' : ''}>{s[1]}</span>
-        </span>
-      ) : (
-        <span class="favcard-comp">{comp?.name}</span>
-      )}
-    </li>
-  );
-}
 
 
 /**

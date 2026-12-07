@@ -71,22 +71,9 @@ function App() {
 }
 
 applyTheme();
-// Directions artistiques à comparer (?da=apple | fotmob | athletic | score | google) — temporaire
-{
-  // Style Apple Sports par défaut ; ?da=… permet encore de comparer
-  const da = (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('da') : null) ?? 'apple';
-  const FONTS: Record<string, string> = { athletic: 'Newsreader:opsz,wght@6..72,500;6..72,600', google: 'Roboto:wght@400;500;700', score: 'Inter+Tight:wght@500;700;800' };
-  if (da) {
-    document.documentElement.setAttribute('data-da', da);
-    document.documentElement.setAttribute('data-theme', da === 'athletic' || da === 'google' ? 'light' : 'dark');
-    if (FONTS[da]) {
-      const l = document.createElement('link');
-      l.rel = 'stylesheet';
-      l.href = `https://fonts.googleapis.com/css2?family=${FONTS[da]}&display=swap`;
-      document.head.appendChild(l);
-    }
-  }
-}
+// Style Apple Sports (sombre)
+document.documentElement.setAttribute('data-da', 'apple');
+document.documentElement.setAttribute('data-theme', 'dark');
 registerServiceWorker();
 // Alertes : resynchroniser les équipes suivies quand les favoris changent
 window.addEventListener('favorites-changed', () => syncAlerts());
