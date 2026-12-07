@@ -247,6 +247,9 @@ export function lastEvent(m: Match): string | null {
 
 const hex = (c: string | undefined, alpha = "d9") => (c && /^[0-9a-f]{6}$/i.test(c) ? `#${c}${alpha}` : `rgba(255,255,255,.08)`);
 
+/** Style des cartes en direct (choix en cours) : ?carte=halo | verre | mix */
+const CARD_STYLE = new URLSearchParams(location.search).get('carte') ?? 'halo';
+
 /** Grande carte d'un match en direct (carrousel de l'accueil), aux couleurs des deux équipes. */
 export function HeroLive({ m }: { m: Match }) {
   const comp = competitionById(m.competitionId);
@@ -257,7 +260,7 @@ export function HeroLive({ m }: { m: Match }) {
   const hs = scorers(m.events ?? [], m.home.id, sport);
   const as = scorers(m.events ?? [], m.away.id, sport);
   return (
-    <li class="hero-live" style={{ '--c1': hex(m.home.color), '--c2': hex(m.away.color, '99') }} aria-label={`${m.home.name} ${s?.[0] ?? ''} – ${s?.[1] ?? ''} ${m.away.name}, ${m.clock}, détail du match`} {...openProps(m.id)}>
+    <li class={`hero-live card-${CARD_STYLE}`} style={{ '--c1': hex(m.home.color), '--c2': hex(m.away.color, '99'), '--t1': hex(m.home.color, 'ff'), '--t2': hex(m.away.color, 'ff') }} aria-label={`${m.home.name} ${s?.[0] ?? ''} – ${s?.[1] ?? ''} ${m.away.name}, ${m.clock}, détail du match`} {...openProps(m.id)}>
       <div class="hero-head">
         <span class="hero-comp">
           <CompLogo id={m.competitionId} size={16} />
@@ -288,8 +291,18 @@ export function HeroLive({ m }: { m: Match }) {
       </div>
       {(hs.length > 0 || as.length > 0) && (
         <div class="hero-scorers">
-          <p>{hs.join(', ')}</p>
-          <p>{as.join(', ')}</p>
+          <p>
+            {hs.slice(0, 3).map((t) => (
+              <span key={t}>{t}</span>
+            ))}
+            {hs.length > 3 && <span>+{hs.length - 3}</span>}
+          </p>
+          <p>
+            {as.slice(0, 3).map((t) => (
+              <span key={t}>{t}</span>
+            ))}
+            {as.length > 3 && <span>+{as.length - 3}</span>}
+          </p>
         </div>
       )}
     </li>

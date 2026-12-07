@@ -695,3 +695,41 @@ button.detail-team:active { transform: scale(.96); }
 .live-list .hero-bar { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; height: 3px; border-radius: 0; background: rgba(255, 255, 255, .15); }
 .live-list .hero-bar span { border-radius: 0; }
 .live-list { gap: 10px; }
+
+/* ---------------------------------------------------------------- Cartes en direct : sombres, couleurs en halo */
+.live-list .hero-live {
+  background:
+    radial-gradient(150px 130px at 20% 52%, color-mix(in srgb, var(--c1) 62%, transparent), transparent 72%),
+    radial-gradient(150px 130px at 80% 52%, color-mix(in srgb, var(--c2) 62%, transparent), transparent 72%),
+    #15171d;
+  border: 1px solid rgba(255, 255, 255, .08);
+  padding: 14px 16px 18px;
+}
+.live-list .hero-head .clock { padding: 3px 9px; border-radius: 10px; background: #ff453a; color: #fff; font-size: 12px; }
+.live-list .hero-head .clock .live-dot { background: #fff; box-shadow: none; }
+.live-list .hero-teams { margin-top: 8px; }
+.live-list .hero-team { gap: 6px; font-size: 14px; }
+.live-list .hero-team .crest { filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .45)); }
+.live-list .hero-score { font-size: 40px; }
+.live-list .hero-score span { opacity: .3; }
+.live-list .hero-scorers { margin-top: 10px; font-size: 12px; color: rgba(255, 255, 255, .72); }
+.live-list .hero-scorers p { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; -webkit-line-clamp: unset; max-height: 3em; overflow: hidden; }
+.live-list .hero-scorers span { white-space: nowrap; }
+.live-list .hero-bar { left: 16px; right: 16px; bottom: 9px; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, .12); }
+.live-list .hero-bar span { border-radius: 1px; }
+
+/* ---------------------------------------------------------------- Styles de cartes en direct (comparaison) */
+/* verre : carte translucide, filet bicolore en haut */
+.live-list .hero-live.card-verre { background: rgba(255, 255, 255, .07); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); border: 1px solid rgba(255, 255, 255, .14); }
+.live-list .hero-live.card-verre::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, var(--t1) 0 50%, var(--t2) 50% 100%); }
+
+/* mix : carte translucide (Verre) + halos derrière les écussons (Halo) + filet bicolore en haut */
+.live-list .hero-live.card-mix {
+  background:
+    radial-gradient(150px 130px at 20% 55%, color-mix(in srgb, var(--t1) 45%, transparent), transparent 72%),
+    radial-gradient(150px 130px at 80% 55%, color-mix(in srgb, var(--t2) 45%, transparent), transparent 72%),
+    rgba(255, 255, 255, .06);
+  -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, .14);
+}
+.live-list .hero-live.card-mix::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, var(--t1) 0 50%, var(--t2) 50% 100%); }
