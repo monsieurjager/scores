@@ -88,7 +88,7 @@ async function buildPlan(env: Env, fav: Set<string>, day: string, favMatches: Se
 }
 
 /** Matchs suivis en cours, surveillés toutes les 10 s entre deux passages complets. */
-interface Watch { comp: string; id: string; sig: string }
+interface Watch { comp: string; id: string; sig: string; wait?: boolean }
 
 interface TickInfo {
   subs: number;
@@ -134,12 +134,12 @@ async function tick(env: Env, fresh?: Map<string, Parsed>): Promise<TickInfo> {
       if (!pm || pm.done) continue;
       const row = await env.DB.prepare('SELECT state FROM matches WHERE id = ?').bind(snap.id).first<{ state: string }>();
       const prev = row ? (JSON.parse(row.state) as Stored) : undefined;
-      const { alerts: found, next } = detect(prev, snap);
+      const { alerts: found, next } = detect(prev, snap, now);
       if (!prev || JSON.stringify(prev) !== JSON.stringify(next)) {
         await env.DB.prepare('INSERT INTO matches (id, state, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated = excluded.updated').bind(snap.id, JSON.stringify(next), now).run();
       }
       alerts.push(...found);
-      if (snap.state !== 'post' && now >= pm.kickoff - 3 * 60_000) watch.push({ comp: compId, id: snap.id, sig: signature(snap) });
+      if (snap.state !== 'post' && now >= pm.kickoff - 3 * 60_000) watch.push({ comp: compId, id: snap.id, sig: signature(snap), ...(next.w ? { wait: true } : {}) });
       if (apns) live += await liveUpdate(env, apns, snap).catch(() => 0);
       if (snap.state === 'post') {
         pm.done = true;
@@ -203,7 +203,7 @@ async function everyMinute(env: Env) {
       watch.map(async (w) => {
         const comp = COMPETITIONS.find((c) => c.id === w.comp);
         const p = comp ? await fetchEvent(comp, w.id.slice(w.comp.length + 1)).catch(() => null) : null;
-        if (p && signature(p.snap) !== w.sig) fresh.set(w.id, p);
+        if (p && (signature(p.snap) !== w.sig || w.wait)) fresh.set(w.id, p); // but retenu : relu même sans changement
       }),
     );
     if (fresh.size) {
@@ -258,7 +258,7 @@ function alertsFor(s: { teams: string; prefs: string }, alerts: Alert[]) {
       out.push({ a: { ...a, title }, body: (a.bodyByTeam && a.teamKeys.map((k) => (teams.has(k) ? a.bodyByTeam![k] : undefined)).find(Boolean)) || a.body });
     } else if (a.scorer && players.has(a.scorer.key)) {
       // Seul le joueur est suivi : alerte à son nom (jamais silencieuse, l'abonné n'a pas reçu la première version)
-      out.push({ a: { ...a, title: a.scorer.title, silent: false, tag: `${a.tag}-p` }, body: a.body });
+      out.push({ a: { ...a, title: a.scorer.title, silent: false, update: false, tag: `${a.tag}-p` }, body: a.body });
     } else if (a.kind === 'score' && matchIds.has(a.matchId)) {
       // Match suivi à l'unité : les buts seulement, toujours sans son
       out.push({ a: { ...a, silent: true }, body: a.body });
@@ -271,6 +271,7 @@ async function deliver(env: Env, subs: SubRow[], alerts: Alert[]) {
   const vapid = await vapidKeys(env);
   for (const s of subs) {
     for (const { a, body } of alertsFor(s, alerts)) {
+      if (a.update) continue; // iPhone : une notification web ne se remplace pas, pas de doublon
       const status = await sendPush(s, { title: a.title, body, tag: a.tag, match: a.matchId, ...(a.silent ? { silent: true } : {}) }, vapid, env.SUBJECT).catch(() => 0);
       if (status === 404 || status === 410) {
         await env.DB.prepare('DELETE FROM subs WHERE id = ?').bind(s.id).run(); // abonnement expiré

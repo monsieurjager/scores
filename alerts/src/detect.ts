@@ -37,7 +37,12 @@ export interface Stored {
   ev: number;
   /** But notifié avant qu'ESPN ne donne le buteur : la notification sera complétée dès qu'il arrive. */
   ns?: boolean;
+  /** But vu sans buteur : notification retenue (au plus HOLD ms) pour l'envoyer complète en une fois. Heure du premier relevé. */
+  w?: number;
 }
+
+/** Attente maximale du nom du buteur avant d'envoyer la notification d'un but. */
+export const HOLD = 20_000;
 
 export interface Alert {
   kind: AlertKind;
@@ -48,8 +53,11 @@ export interface Alert {
   teamKeys: string[];
   /** Texte propre à une équipe (clé « sport:id ») : l'abonné reçoit celui de son équipe favorite. */
   bodyByTeam?: Record<string, string>;
-  /** Mise à jour d'une notification déjà affichée (buteur arrivé après coup) : remplace sans sonner. */
+  /** Sans son (mise à jour, ou match suivi à l'unité). */
   silent?: boolean;
+  /** Mise à jour d'une notification déjà affichée (buteur arrivé après coup) : l'app iPhone la remplace ;
+   *  une notification web ne peut pas être remplacée sur iPhone, elle n'est donc pas envoyée aux abonnés web. */
+  update?: boolean;
   /** Auteur du but / de l'essai : abonnés qui suivent ce joueur (« football:231388 ») et titre qui le met en avant */
   scorer?: { key: string; title: string };
 }
@@ -73,7 +81,7 @@ export const snapToStored = (m: MatchSnap): Stored => ({ s: m.state, h: m.hs, a:
 //   France 2 – 0 Turquie        France 7 – 0 Afrique du Sud       France 1 – 0 Turquie
 const line = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' ');
 
-export function detect(prev: Stored | undefined, m: MatchSnap): { alerts: Alert[]; next: Stored } {
+export function detect(prev: Stored | undefined, m: MatchSnap, now = Date.now()): { alerts: Alert[]; next: Stored } {
   const next = snapToStored(m);
   // Premier relevé d'un match (service démarré en cours de match, nouveau favori…) : on mémorise sans notifier.
   if (!prev) return { alerts: [], next };
@@ -83,12 +91,13 @@ export function detect(prev: Stored | undefined, m: MatchSnap): { alerts: Alert[
   const teamName = (id: string) => (id === m.home.id ? m.home.name : id === m.away.id ? m.away.name : '');
   const alerts: Alert[] = [];
   const tagOf = (kind: AlertKind) => `${m.id}-${kind}-${m.hs}-${m.as}-${m.reds.length}`;
-  const push = (kind: AlertKind, title: string, body: string, silent = false) => alerts.push({ kind, title, body, tag: tagOf(kind), matchId: m.id, teamKeys, ...(silent ? { silent } : {}) });
+  const push = (kind: AlertKind, title: string, body: string, update = false) => alerts.push({ kind, title, body, tag: tagOf(kind), matchId: m.id, teamKeys, ...(update ? { silent: true, update: true } : {}) });
 
   if (prev.s === 'pre' && m.state === 'in') push('kickoff', "🟢 Coup d'envoi", `${m.home.name} – ${m.away.name}\n${m.compName}`);
 
   /** Notification de points : titre selon l'équipe qui marque, corps « minute joueur » + score. */
   const scoreAlert = (fresh: ScoringEvent[], scorerTeam: string | undefined, silent: boolean) => {
+    // silent = mise à jour d'une notification déjà envoyée
     if (m.sport === 'football') {
       const last = fresh[fresh.length - 1];
       const team = scorerTeam ?? (last ? teamName(last.teamId) : '');
@@ -109,12 +118,18 @@ export function detect(prev: Stored | undefined, m: MatchSnap): { alerts: Alert[
 
   if (m.hs > prev.h || m.as > prev.a) {
     const fresh = m.scoring.slice(prev.ev);
-    // Équipe qui marque d'après le score (ESPN donne parfois le score avant le détail de l'action)
-    const byScore = m.hs > prev.h && m.as <= prev.a ? m.home.name : m.as > prev.a && m.hs <= prev.h ? m.away.name : undefined;
-    scoreAlert(fresh, byScore, false);
-    if (!fresh.some((e) => e.player)) {
-      next.ns = true; // on garde ces actions à relire : le buteur arrivera au prochain relevé
-      next.ev = prev.ev;
+    const named = fresh.some((e) => e.player);
+    if (!named && m.state === 'in' && now - (prev.w ?? now) < HOLD) {
+      // Buteur pas encore connu : on retient la notification quelques secondes (relu toutes les 5 s)
+      Object.assign(next, { h: prev.h, a: prev.a, ev: prev.ev, w: prev.w ?? now });
+    } else {
+      // Équipe qui marque d'après le score (ESPN donne parfois le score avant le détail de l'action)
+      const byScore = m.hs > prev.h && m.as <= prev.a ? m.home.name : m.as > prev.a && m.hs <= prev.h ? m.away.name : undefined;
+      scoreAlert(fresh, byScore, false);
+      if (!named) {
+        next.ns = true; // on garde ces actions à relire : le buteur arrivera au prochain relevé
+        next.ev = prev.ev;
+      }
     }
   } else if (prev.ns && m.scoring.length > prev.ev && m.scoring.slice(prev.ev).some((e) => e.player)) {
     // Le buteur vient d'arriver : la notification du but est complétée (même étiquette, sans nouveau son)

@@ -63,28 +63,58 @@ export default async function (test) {
     assert.deepEqual(alerts[0].teamKeys, ['rugby:9', 'rugby:5']);
   });
 
-  await t('but dont le buteur n\'est pas encore connu : notification quand même', () => {
-    const { alerts } = detect({ s: 'in', h: 0, a: 0, ht: false, red: 0, ev: 0 }, base({ state: 'in', hs: 1 }));
-    assert.equal(alerts.length, 1);
-    assert.equal(alerts[0].title, '⚽️ Paris Saint-Germain marque !');
-    assert.equal(alerts[0].body, 'Paris Saint-Germain 1 – 0 Marseille');
+  await t('but sans buteur : notification retenue au plus 20 s, puis envoyée sans le nom', () => {
+    const T = 1_000_000;
+    let r = detect({ s: 'in', h: 0, a: 0, ht: false, red: 0, ev: 0 }, base({ state: 'in', hs: 1 }), T);
+    assert.equal(r.alerts.length, 0, 'on attend le nom');
+    r = detect(r.next, base({ state: 'in', hs: 1 }), T + 10_000);
+    assert.equal(r.alerts.length, 0, 'toujours dans le délai');
+    r = detect(r.next, base({ state: 'in', hs: 1 }), T + 20_000);
+    assert.equal(r.alerts.length, 1);
+    assert.equal(r.alerts[0].title, '⚽️ Paris Saint-Germain marque !');
+    assert.equal(r.alerts[0].body, 'Paris Saint-Germain 1 – 0 Marseille');
+    assert.equal(r.alerts[0].update, undefined);
   });
 
-  await t('buteur connu après coup : la notification est complétée sans nouveau son', () => {
+  await t('buteur connu pendant l\'attente : une seule notification, complète', () => {
+    const T = 1_000_000;
+    let r = detect({ s: 'in', h: 0, a: 0, ht: false, red: 0, ev: 0 }, base({ state: 'in', hs: 1 }), T);
+    assert.equal(r.alerts.length, 0);
+    r = detect(r.next, base({ state: 'in', hs: 1, scoring: [{ teamId: '160', kind: 'goal', player: 'Junior Kroupi', clock: "80'" }] }), T + 5_000);
+    assert.equal(r.alerts.length, 1);
+    assert.equal(r.alerts[0].body, "80' Junior Kroupi\nParis Saint-Germain 1 – 0 Marseille");
+    assert.equal(r.alerts[0].update, undefined);
+    r = detect(r.next, base({ state: 'in', hs: 1, scoring: [{ teamId: '160', kind: 'goal', player: 'Junior Kroupi', clock: "80'" }] }), T + 10_000);
+    assert.equal(r.alerts.length, 0, 'pas de doublon');
+  });
+
+  await t('but annulé pendant l\'attente : aucune notification', () => {
+    const T = 1_000_000;
+    let r = detect({ s: 'in', h: 0, a: 0, ht: false, red: 0, ev: 0 }, base({ state: 'in', hs: 1 }), T);
+    r = detect(r.next, base({ state: 'in', hs: 0 }), T + 5_000);
+    assert.equal(r.alerts.length, 0);
+    r = detect(r.next, base({ state: 'in', hs: 0 }), T + 30_000);
+    assert.equal(r.alerts.length, 0);
+  });
+
+  await t('buteur connu après le délai : mise à jour (remplacée sur l\'app iPhone, jamais envoyée en web)', () => {
+    const T = 1_000_000;
     let st = { s: 'in', h: 0, a: 0, ht: false, red: 0, ev: 0 };
-    let r = detect(st, base({ state: 'in', hs: 1 }));
+    let r = detect(st, base({ state: 'in', hs: 1 }), T);
+    r = detect(r.next, base({ state: 'in', hs: 1 }), T + 25_000);
     assert.equal(r.alerts[0].body, 'Paris Saint-Germain 1 – 0 Marseille');
     const tag = r.alerts[0].tag;
     st = r.next;
-    r = detect(st, base({ state: 'in', hs: 1, scoring: [{ teamId: '160', kind: 'goal', clock: "80'" }] }));
+    r = detect(st, base({ state: 'in', hs: 1, scoring: [{ teamId: '160', kind: 'goal', clock: "80'" }] }), T + 30_000);
     assert.equal(r.alerts.length, 0, 'action sans joueur : on attend encore');
     st = r.next;
-    r = detect(st, base({ state: 'in', hs: 1, scoring: [{ teamId: '160', kind: 'goal', player: 'Junior Kroupi', clock: "80'" }] }));
+    r = detect(st, base({ state: 'in', hs: 1, scoring: [{ teamId: '160', kind: 'goal', player: 'Junior Kroupi', clock: "80'" }] }), T + 35_000);
     assert.equal(r.alerts.length, 1);
     assert.equal(r.alerts[0].silent, true);
+    assert.equal(r.alerts[0].update, true);
     assert.equal(r.alerts[0].tag, tag);
     assert.equal(r.alerts[0].body, "80' Junior Kroupi\nParis Saint-Germain 1 – 0 Marseille");
-    r = detect(r.next, base({ state: 'in', hs: 1, scoring: [{ teamId: '160', kind: 'goal', player: 'Junior Kroupi', clock: "80'" }] }));
+    r = detect(r.next, base({ state: 'in', hs: 1, scoring: [{ teamId: '160', kind: 'goal', player: 'Junior Kroupi', clock: "80'" }] }), T + 40_000);
     assert.equal(r.alerts.length, 0, 'une seule mise à jour');
   });
 
