@@ -1,4 +1,5 @@
 import { getSettings, updateSettings, type AlertSettings } from './settings';
+import { followedMatchIds } from './followedMatches';
 import { getFavorites } from './favorites';
 import { getPlayers } from './players';
 
@@ -44,7 +45,7 @@ async function post(path: string, body: unknown) {
 
 const prefsOf = (a: AlertSettings) => ({ goals: a.goals, kickoff: a.kickoff, halftime: a.halftime, fulltime: a.fulltime, red: a.red, lineups: a.lineups, recap: a.recap, live: a.live });
 /** Équipes favorites (« football:160 ») et joueurs suivis (« p:football:231388@football:160 » : joueur @ son équipe). */
-const teams = () => [...getFavorites().map((f) => f.key), ...getPlayers().map((p) => `p:${p.key}@${p.sport}:${p.team.id}`)];
+const teams = () => [...getFavorites().map((f) => f.key), ...getPlayers().map((p) => `p:${p.key}@${p.sport}:${p.team.id}`), ...followedMatchIds().map((id) => `m:${id}`)];
 
 async function subscription(): Promise<PushSubscription | null> {
   const reg = await navigator.serviceWorker.ready;

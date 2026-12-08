@@ -11,7 +11,7 @@ import { detect, lineupsAlert, type Alert, type Stored, type TeamSheet } from '.
 import { fetchDays, fetchEvent, signature, type Parsed } from './espn.ts';
 import { frenchName } from '../../src/config/teamNames.ts';
 import { generateVapid, sendPush, type Vapid } from './webpush.ts';
-import { recapFor, teamKeysOf, type RecapMatch } from './recap.ts';
+import { matchIdsOf, recapFor, teamKeysOf, type RecapMatch } from './recap.ts';
 import { deadToken, sendApns, type ApnsConfig } from './apns.ts';
 import { important, liveAttributes, liveContent, type LiveContent, type LiveTeam } from './live.ts';
 
@@ -68,12 +68,13 @@ const sha256 = async (s: string) => [...new Uint8Array(await crypto.subtle.diges
 // ---------------------------------------------------------------- surveillance (chaque minute)
 
 /** Plan du jour : matchs des équipes suivies, par compétition (reconstruit toutes les 30 min ou si les abonnements changent). */
-async function buildPlan(env: Env, fav: Set<string>, day: string): Promise<Plan> {
+async function buildPlan(env: Env, fav: Set<string>, day: string, favMatches: Set<string> = new Set()): Promise<Plan> {
   const sports = new Set([...fav].map((k) => k.split(':')[0]));
+  const matchComps = new Set([...favMatches].map((id) => id.slice(0, id.lastIndexOf('-'))));
   const comps: Plan['comps'] = {};
-  for (const c of COMPETITIONS.filter((x) => sports.has(x.sport))) {
+  for (const c of COMPETITIONS.filter((x) => sports.has(x.sport) || matchComps.has(x.id))) {
     try {
-      const ms = (await fetchDays(c, daysFor(c, day))).filter(({ snap }) => fav.has(`${snap.sport}:${snap.home.id}`) || fav.has(`${snap.sport}:${snap.away.id}`));
+      const ms = (await fetchDays(c, daysFor(c, day))).filter(({ snap }) => favMatches.has(snap.id) || fav.has(`${snap.sport}:${snap.home.id}`) || fav.has(`${snap.sport}:${snap.away.id}`));
       const team = (t: Parsed['snap']['home']): LiveTeam => ({ id: t.id, name: t.name, short: t.short || t.name.slice(0, 3).toUpperCase(), color: t.color || '1c1c1e' });
       if (ms.length) comps[c.id] = ms.map(({ snap, kickoff }) => ({ id: snap.id, kickoff, done: snap.state === 'post', comp: c.name, home: team(snap.home), away: team(snap.away) }));
     } catch {
@@ -106,11 +107,12 @@ async function tick(env: Env, fresh?: Map<string, Parsed>): Promise<TickInfo> {
   const apns = apnsConfig(env);
   // Équipes à surveiller : favorites + équipes des joueurs suivis
   const fav = new Set([...subs, ...natives].flatMap((s) => [...teamKeysOf(JSON.parse(s.teams) as string[])]));
+  const favMatches = new Set([...subs, ...natives].flatMap((s) => [...matchIdsOf(JSON.parse(s.teams) as string[])]));
   const now = Date.now();
   const day = parisDay(now);
   const plan = await kvGet<Plan>(env, 'plan');
   if (!plan || plan.v !== PLAN_VERSION || plan.day !== day || now - plan.at > 30 * 60_000 || (await kvGet(env, 'dirty'))) {
-    const fresh = await buildPlan(env, fav, day); // beaucoup de requêtes : on s'arrête là pour ce passage
+    const fresh = await buildPlan(env, fav, day, favMatches); // beaucoup de requêtes : on s'arrête là pour ce passage
     return { subs: subs.length, natives: natives.length, rebuilt: true, followed: Object.values(fresh.comps).flat().length };
   }
 
@@ -243,7 +245,8 @@ async function fetchLineups(comp: Competition, matchId: string): Promise<Alert |
 /** Alertes destinées à un abonné (ses équipes, ses préférences), avec le texte propre à son équipe. */
 function alertsFor(s: { teams: string; prefs: string }, alerts: Alert[]) {
   const entries = JSON.parse(s.teams) as string[];
-  const teams = new Set(entries.filter((e) => !e.startsWith('p:')));
+  const teams = new Set(entries.filter((e) => !e.startsWith('p:') && !e.startsWith('m:')));
+  const matchIds = matchIdsOf(entries);
   const players = new Set(entries.filter((e) => e.startsWith('p:')).map((e) => e.slice(2).split('@')[0]));
   const prefs = { ...DEFAULT_PREFS, ...(JSON.parse(s.prefs) as Partial<Prefs>) };
   const out: { a: Alert; body: string }[] = [];
@@ -256,6 +259,9 @@ function alertsFor(s: { teams: string; prefs: string }, alerts: Alert[]) {
     } else if (a.scorer && players.has(a.scorer.key)) {
       // Seul le joueur est suivi : alerte à son nom (jamais silencieuse, l'abonné n'a pas reçu la première version)
       out.push({ a: { ...a, title: a.scorer.title, silent: false, tag: `${a.tag}-p` }, body: a.body });
+    } else if (a.kind === 'score' && matchIds.has(a.matchId)) {
+      // Match suivi à l'unité : les buts seulement, toujours sans son
+      out.push({ a: { ...a, silent: true }, body: a.body });
     }
   }
   return out;
@@ -364,7 +370,7 @@ function cors(req: Request, env: Env): Record<string, string> {
 const json = (data: unknown, headers: Record<string, string>, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 
 // Équipes (« football:160 ») et joueurs suivis (« p:football:231388@football:160 »)
-const parseTeams = (v: unknown) => (Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && /^((football|rugby):\d{1,10}|p:(football|rugby):\d{1,12}@(football|rugby):\d{1,10})$/.test(t)).slice(0, 150) : []);
+const parseTeams = (v: unknown) => (Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && /^((football|rugby):\d{1,10}|p:(football|rugby):\d{1,12}@(football|rugby):\d{1,10}|m:[a-z0-9-]{1,24}-\d{1,12})$/.test(t)).slice(0, 150) : []);
 function parsePrefs(v: unknown): Prefs {
   const p = (v ?? {}) as Record<string, unknown>;
   const prefs: Prefs = { ...DEFAULT_PREFS };

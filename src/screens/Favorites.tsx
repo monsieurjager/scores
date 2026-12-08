@@ -3,6 +3,9 @@ import { fixLogo } from '../lib/logos';
 import { useMemo, useState } from 'preact/hooks';
 import { COMPETITIONS } from '../config/competitions';
 import { useFavorites, isFavMatch, toFav, type Fav } from '../lib/favorites';
+import { useFollowedMatches } from '../lib/followedMatches';
+import { useMatch } from '../lib/matchStore';
+import type { Match } from '../types';
 import { useTeams } from '../hooks/useTeams';
 import { useUpcoming } from '../hooks/useUpcoming';
 import { Crest, Empty, ScoreCard, sizedLogo } from '../components/ui';
@@ -83,12 +86,19 @@ function TeamPicker({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Match suivi : version en direct si elle est chargée, sinon celle enregistrée au moment du suivi. */
+function FollowedCard({ m }: { m: Match }) {
+  const live = useMatch(m.id);
+  return <ScoreCard m={live ?? m} />;
+}
+
 export function Favorites() {
   const { favs, keys, toggle } = useFavorites();
   const { players, toggle: togglePlayer } = usePlayers();
   const [picking, setPicking] = useState(false);
+  const followed = useFollowedMatches();
   const upcoming = useUpcoming(favs.length > 0 || players.length > 0);
-  const nextFav = (upcoming ?? []).filter((m) => isFavMatch(m, keys)).slice(0, 6);
+  const nextFav = (upcoming ?? []).filter((m) => isFavMatch(m, keys) && !followed.ids.has(m.id)).slice(0, 6);
   const openTeam = (f: Fav) => pushSheet({ type: 'team', sport: f.sport, team: { id: f.id, name: f.name, short: f.name.slice(0, 3).toUpperCase(), logo: fixLogo(f.sport, f.id, f.logo, isNationalTeam(f.sport, f.id)), color: f.color }, national: isNationalTeam(f.sport, f.id) });
   const chevron = (
     <svg class="ig-chev" width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -101,6 +111,18 @@ export function Favorites() {
       <div class="large-title">
         <h1>Favoris</h1>
       </div>
+
+      {followed.matches.length > 0 && (
+        <section class="section">
+          <h2 class="section-title">Matchs suivis</h2>
+          <ul class="live-list">
+            {followed.matches.map((m) => (
+              <FollowedCard key={m.id} m={m} />
+            ))}
+          </ul>
+          <p class="ig-foot">Buts uniquement, en notification silencieuse. Retire un match avec la cloche, sur sa page.</p>
+        </section>
+      )}
 
       {favs.length === 0 && players.length === 0 ? (
         <Empty title="Aucun favori" text="Choisis tes équipes : leurs matchs remontent en premier sur l'écran Scores, et tu peux recevoir leurs alertes." action="Ajouter une équipe" onAction={() => setPicking(true)} />

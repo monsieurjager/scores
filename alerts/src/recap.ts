@@ -12,7 +12,12 @@ const hhmm = (t: number) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe
 
 /** Clés d'équipes d'un abonné : équipes favorites + équipes des joueurs suivis (« p:football:1@football:160 »). */
 export function teamKeysOf(entries: string[]): Set<string> {
-  return new Set(entries.map((e) => (e.startsWith('p:') ? e.split('@')[1] : e)).filter(Boolean));
+  return new Set(entries.filter((e) => !e.startsWith('m:')).map((e) => (e.startsWith('p:') ? e.split('@')[1] : e)).filter(Boolean));
+}
+
+/** Matchs suivis à l'unité (« m:l1-740123 ») : seuls leurs buts sont notifiés, sans son. */
+export function matchIdsOf(entries: string[]): Set<string> {
+  return new Set(entries.filter((e) => e.startsWith('m:')).map((e) => e.slice(2)));
 }
 
 /** Notification du récap, ou null s'il n'y a aucun match. */

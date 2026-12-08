@@ -11,6 +11,8 @@ import { CompLogo, Crest, progressOf, Section } from './ui';
 import { Standings } from './Standings';
 import { Pitch, PlayerFacts, RatingPill } from './Pitch';
 import { Sheet } from './Sheet';
+import { useFollowedMatches } from '../lib/followedMatches';
+import { getSettings } from '../lib/settings';
 import { roleOf } from '../lib/ratings';
 import { scorers } from '../lib/scorers';
 
@@ -307,6 +309,14 @@ function withTries(l: { home: Lineup; away: Lineup }, events: MatchEvent[]) {
   return { home: add(l.home), away: add(l.away) };
 }
 
+/** Cloche : suivre un match (buts sans son). */
+const IconBell = ({ on = false }: { on?: boolean }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill={on ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z" />
+    <path d="M10 20.5a2 2 0 0 0 4 0" fill="none" />
+  </svg>
+);
+
 const tint = (c?: string) => (c && /^[0-9a-f]{6}$/i.test(c) ? `#${c}` : '#2a2f3a');
 
 /** Feuille de détail d'un match : en-tête aux couleurs des équipes, puis onglets. */
@@ -319,6 +329,7 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
   const soon = m?.status === 'scheduled' && new Date(m.kickoff).getTime() - Date.now() < 90 * 60_000 && new Date(m.kickoff).getTime() > Date.now() - 30 * 60_000;
   const summary = useSummary(comp, id, m?.status === 'live' || !!soon);
   const [tab, setTab] = useState<Tab>('resume');
+  const followed = useFollowedMatches();
 
   if (!m || !comp) return null;
   const sport = comp.sport;
@@ -353,6 +364,13 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
       label={`${m.home.name} contre ${m.away.name}`}
       canGoBack={canGoBack}
       onBack={onClose}
+      right={
+        !done && (
+          <button class={`glass-pill bell${followed.ids.has(m.id) ? ' on' : ''}`} aria-pressed={followed.ids.has(m.id)} aria-label={followed.ids.has(m.id) ? 'Ne plus suivre ce match' : 'Suivre ce match : buts en notification silencieuse'} onClick={() => followed.toggle(m)}>
+            <IconBell on={followed.ids.has(m.id)} />
+          </button>
+        )
+      }
       center={
         <button onClick={() => pushSheet({ type: 'comp', id: comp.id })}>
           <CompLogo id={comp.id} size={18} />
@@ -468,6 +486,12 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
           <Section title="Infos">
             <li style={{ listStyle: 'none' }}>
               <div class="glass-panel infos">
+                {followed.ids.has(m.id) && (
+                  <div class="info-row">
+                    <IconBell on />
+                    <span>{getSettings().alerts.enabled ? 'Match suivi : buts en notification silencieuse' : 'Match suivi : active les alertes dans Réglages pour recevoir les buts'}</span>
+                  </div>
+                )}
                 {summary?.venue && (
                   <div class="info-row">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">

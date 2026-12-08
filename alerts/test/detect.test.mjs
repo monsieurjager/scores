@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { detect, lineupsAlert, snapToStored } from '../src/detect.ts';
-import { recapFor } from '../src/recap.ts';
+import { matchIdsOf, recapFor, teamKeysOf } from '../src/recap.ts';
 
 const base = (o = {}) => ({
   id: 'l1-1', sport: 'football', compName: 'Ligue 1', state: 'pre', statusName: 'STATUS_SCHEDULED', clock: "0'",
@@ -122,6 +122,13 @@ export default async function (test) {
     assert.equal(r.title, "📅 Aujourd'hui · 2 matchs");
     assert.equal(r.body, '15 h · Paris FC – Angers\n21 h 10 · France – Argentine (rugby)');
     assert.equal(recapFor(['football:999'], ms), null);
+  });
+
+  await t('match suivi à l\'unité : ni équipe ni récap, seulement son identifiant', () => {
+    const entries = ['football:160', 'm:q-cdm-740123', 'p:football:1@football:6851'];
+    assert.deepEqual([...teamKeysOf(entries)], ['football:160', 'football:6851']);
+    assert.deepEqual([...matchIdsOf(entries)], ['q-cdm-740123']);
+    assert.equal(recapFor(['m:l1-1'], [{ kickoff: 0, sport: 'football', comp: 'Ligue 1', home: { id: '1', name: 'A' }, away: { id: '2', name: 'B' } }]), null);
   });
 
   return failed;

@@ -852,3 +852,7 @@ button.detail-team:active { transform: scale(.96); }
 .form-pill.W { background: #30d158; color: #04230f; }
 .form-pill.D { background: #636366; color: #fff; }
 .form-pill.L { background: #ff453a; color: #fff; border: 0; }
+/* Cloche « suivre ce match » dans l'en-tête */
+.glass-pill.bell { width: 40px; padding: 0; justify-content: center; }
+.glass-pill.bell.on { background: #ffd60a; color: #1c1c1e; }
+.section > .ig-foot { margin-bottom: 6px; }
