@@ -21,6 +21,7 @@ self.addEventListener('activate', (event) => {
 });
 
 async function trim(cache, max) {
+  if (Math.random() > 0.05) return; // inutile à chaque ajout : lire toutes les clés coûte cher
   const keys = await cache.keys();
   for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i]);
 }

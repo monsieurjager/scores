@@ -65,3 +65,35 @@ describe('lecture des données ESPN', () => {
     expect(normalize(event({ home: ['999', 'Leinster', 'LEI'], away: [toulouseId, 'Club FR', 'CFR'] }), rcc)).not.toBeNull();
   });
 });
+
+describe('chargement d\'une journée : championnats en échec', () => {
+  const board = (id: string) => ({ events: [{ id, date: '2025-01-05T19:45Z', status: { displayClock: "90'", type: { name: 'STATUS_FULL_TIME', state: 'post' } }, competitions: [{ competitors: [{ homeAway: 'home', score: '1', team: { id: '1', displayName: 'A' } }, { homeAway: 'away', score: '0', team: { id: '2', displayName: 'B' } }] }] }] });
+  const run = async (failing: (url: string, n: number) => boolean) => {
+    const { espnProvider } = await import('./espn');
+    const calls = new Map<string, number>();
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const n = (calls.get(url) ?? 0) + 1;
+      calls.set(url, n);
+      if (failing(url, n)) return new Response('', { status: 503 });
+      return new Response(JSON.stringify(board(url.includes('fra.1') ? '1' : '2')), { status: 200 });
+    }) as typeof fetch;
+    try {
+      return await espnProvider.getMatches('2025-01-05', undefined);
+    } finally {
+      globalThis.fetch = orig;
+    }
+  };
+  it('un championnat qui échoue une fois est relancé : la journée est complète', async () => {
+    const r = await run((u, n) => u.includes('fra.1') && n === 1);
+    expect((r as { partial?: boolean }).partial).toBeUndefined();
+    expect(r.some((m) => m.competitionId === 'l1')).toBe(true);
+  });
+  it('un championnat qui échoue toujours : journée marquée incomplète (jamais mémorisée)', async () => {
+    const r = await run((u) => u.includes('fra.1'));
+    expect((r as { partial?: boolean }).partial).toBe(true);
+    expect(r.some((m) => m.competitionId === 'l1')).toBe(false);
+    expect(r.length).toBeGreaterThan(0);
+  });
+});

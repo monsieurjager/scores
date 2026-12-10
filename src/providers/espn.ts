@@ -6,7 +6,7 @@ import { fixLogo, initials } from '../lib/logos';
 import { frenchName } from '../config/teamNames';
 import { enabledCompetitions } from '../lib/settings';
 import { knownRestDay, rememberCalendar } from '../lib/calendar';
-import { addDays, dayKeyOf } from '../lib/date';
+import { addDays, dayKeyOf, todayKey } from '../lib/date';
 
 /**
  * Adaptateur ESPN (API publique non officielle, sans clé).
@@ -147,8 +147,8 @@ async function fetchScoreboard(comp: Competition, query: string, signal?: AbortS
 export const requestStats = { lastDay: { requested: 0, skipped: 0 } };
 
 const byDay = (comp: Competition, dayKey: string, signal?: AbortSignal, fresh = false): Promise<Match[]> => {
-  // Jour de repos connu d'après le calendrier : pas de requête.
-  if (knownRestDay(comp.id, dayKey)) {
+  // Jour de repos connu d'après le calendrier : pas de requête (jamais pour un jour passé : on préfère la certitude).
+  if (dayKey >= todayKey() && knownRestDay(comp.id, dayKey)) {
     requestStats.lastDay.skipped++;
     return Promise.resolve([]);
   }
@@ -162,13 +162,24 @@ export const espnProvider: MatchProvider = {
     if (!only) requestStats.lastDay = { requested: 0, skipped: 0 };
     // ESPN découpe les jours à l'heure de la côte est des États-Unis : pour les tests de rugby
     // (matchs tôt le matin à Paris, dans l'hémisphère sud) on lit aussi la veille.
-    const jobs = comps.flatMap((c) => (c.sport === 'rugby' && c.onlyTeams ? [addDays(dayKey, -1), dayKey] : [dayKey]).map((d) => byDay(c, d, signal, !!only)));
-    const results = await Promise.allSettled(jobs);
+    const plan = comps.flatMap((c) => (c.sport === 'rugby' && c.onlyTeams ? [addDays(dayKey, -1), dayKey] : [dayKey]).map((d) => ({ c, d })));
+    const run = (items: typeof plan) => Promise.allSettled(items.map(({ c, d }) => byDay(c, d, signal, !!only)));
+    let results = await run(plan);
+    // Championnats en échec (réseau lent, délai dépassé) : une nouvelle tentative avant de renoncer
+    let failed = plan.filter((_, i) => results[i].status === 'rejected');
+    if (failed.length > 0 && failed.length < plan.length && !signal?.aborted) {
+      await new Promise((r) => setTimeout(r, 700));
+      const again = await run(failed);
+      results = results.map((r, i) => (r.status === 'rejected' ? again[failed.indexOf(plan[i])] ?? r : r));
+      failed = plan.filter((_, i) => results[i].status === 'rejected');
+    }
     const ok = results.filter((r): r is PromiseFulfilledResult<Match[]> => r.status === 'fulfilled');
     if (ok.length === 0 && results.length > 0) throw (results[0] as PromiseRejectedResult).reason;
     const byId = new Map<string, Match>();
     for (const r of ok) for (const m of r.value) if (dayKeyOf(m.kickoff) === dayKey) byId.set(m.id, m);
-    return [...byId.values()].sort((a, b) => a.kickoff.localeCompare(b.kickoff));
+    const list = [...byId.values()].sort((a, b) => a.kickoff.localeCompare(b.kickoff));
+    // Journée incomplète : signalée pour qu'elle ne soit ni mémorisée ni prise pour définitive
+    return failed.length > 0 ? Object.assign(list, { partial: true }) : list;
   },
 
   async getUpcoming(signal) {

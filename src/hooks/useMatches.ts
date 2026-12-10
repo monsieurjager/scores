@@ -28,6 +28,8 @@ export function useMatches(dayKey: string) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const { refreshSec } = useSettings();
   const abort = useRef<AbortController | undefined>(undefined);
+  const retries = useRef(0);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const load = useCallback(
     async (silent: boolean, only?: string[]) => {
@@ -45,12 +47,19 @@ export function useMatches(dayKey: string) {
       try {
         const fresh = await provider.getMatches(dayKey, ctl.signal, only);
         if (ctl.signal.aborted) return;
+        // Journée incomplète (des championnats n'ont pas répondu) : affichée, mais pas mémorisée, et réessayée
+        const partial = !only && (fresh as Match[] & { partial?: boolean }).partial === true;
         publishMatches(fresh);
         setState((prev) => {
           const matches = !only || prev.status !== 'ready' ? fresh : [...prev.matches.filter((m) => !only.includes(m.competitionId)), ...fresh].sort((a, b) => a.kickoff.localeCompare(b.kickoff));
-          storeDay(dayKey, matches);
+          if (!partial) storeDay(dayKey, matches);
           return { status: 'ready', matches };
         });
+        clearTimeout(retryTimer.current);
+        if (partial && retries.current < 3) {
+          retries.current++;
+          retryTimer.current = setTimeout(() => load(true), 4000 * retries.current);
+        } else if (!partial) retries.current = 0;
       } catch {
         if (ctl.signal.aborted) return;
         // un échec de rafraîchissement silencieux garde les données affichées
@@ -61,8 +70,12 @@ export function useMatches(dayKey: string) {
   );
 
   useEffect(() => {
+    retries.current = 0;
     load(false);
-    return () => abort.current?.abort();
+    return () => {
+      abort.current?.abort();
+      clearTimeout(retryTimer.current);
+    };
   }, [load]);
 
   useEffect(() => {
