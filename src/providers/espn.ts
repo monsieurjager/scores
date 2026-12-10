@@ -60,7 +60,8 @@ const toTeam = (t: EspnTeam, national: boolean, sport: 'football' | 'rugby' = 'f
   const logo = fixLogo(sport, String(t.id), t.logo ?? t.logos?.[0]?.href, national);
   // Abréviation ESPN fausse quand le logo l'est (Perpignan « USA ») : initiales du nom à la place
   const short = logo || national ? t.abbreviation ?? long.slice(0, 3).toUpperCase() : initials(long);
-  return { id: t.id, name: long, short, logo, color };
+  const mid = !national && t.shortDisplayName && t.shortDisplayName.length < long.length ? t.shortDisplayName : undefined;
+  return { id: t.id, name: long, short, logo, color, ...(mid ? { mid } : {}) };
 };
 
 function toStatus(e: EspnEvent): MatchStatus {

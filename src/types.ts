@@ -5,6 +5,8 @@ export interface Team {
   id: string;
   name: string;
   short: string;
+  /** Nom court lisible (« Dortmund », « Atlético ») pour les cartes étroites. */
+  mid?: string;
   logo?: string;
   /** Couleur principale (hex sans #), utilisée pour la lueur des cartes. */
   color?: string;

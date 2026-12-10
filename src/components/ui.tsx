@@ -262,7 +262,7 @@ export function ScoreCard({ m, withComp = true }: { m: Match; withComp?: boolean
   const hs = started ? scorers(m.events ?? [], m.home.id, sport) : [];
   const as = started ? scorers(m.events ?? [], m.away.id, sport) : [];
   const lose = (side: 'home' | 'away') => done && s && (side === 'home' ? s[0] < s[1] : s[1] < s[0]);
-  const label = (t: Team) => (t.name.length <= 15 ? t.name : t.short || t.name);
+  const label = (t: Team) => (t.name.length <= 15 ? t.name : t.mid && t.mid.length <= 15 ? t.mid : t.name);
   const p = progressOf(m, sport);
   return (
     <li class={`sc${live ? ' is-live' : ''}`} style={{ '--t1': hex(m.home.color, 'ff'), '--t2': hex(m.away.color, 'ff') }} aria-label={`${m.home.name} contre ${m.away.name}, détail du match`} {...openProps(m.id)}>

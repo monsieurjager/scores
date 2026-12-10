@@ -14,6 +14,7 @@ import { PlayerSheet } from './components/PlayerSheet';
 import { Settings } from './screens/Settings';
 import { applyTheme } from './lib/settings';
 import { registerServiceWorker, startUpdateChecks } from './lib/update';
+import { installViewportFix } from './lib/viewportFix';
 import { isNative, syncAlerts } from './lib/alerts';
 import { pushSheet } from './lib/matchStore';
 
@@ -74,6 +75,7 @@ applyTheme();
 // Style Apple Sports (sombre)
 document.documentElement.setAttribute('data-da', 'apple');
 document.documentElement.setAttribute('data-theme', 'dark');
+installViewportFix();
 registerServiceWorker();
 // Alertes : resynchroniser les équipes suivies quand les favoris changent
 window.addEventListener('favorites-changed', () => syncAlerts());
