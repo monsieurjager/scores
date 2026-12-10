@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Match, SportId, Team } from '../types';
+import { sizedLogo } from './logos';
 
 /**
  * Dernière version connue de chaque match, partagée entre les écrans.
@@ -12,9 +13,28 @@ let lastUpdate = 0;
 /** Heure de la dernière mise à jour reçue d'ESPN (ms). */
 export const lastUpdateAt = () => lastUpdate;
 
+const warmed = new Set<string>();
+/** Charge les écussons en tâche de fond dès que les matchs arrivent : ils sont déjà là quand les cartes s'affichent. */
+function warmLogos(list: Match[]) {
+  if (typeof Image === 'undefined') return;
+  for (const m of list) {
+    for (const t of [m.home, m.away]) {
+      if (!t.logo) continue;
+      const url = sizedLogo(t.logo, 34);
+      if (warmed.has(url) || warmed.size > 400) continue;
+      warmed.add(url);
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.decoding = 'async';
+      img.src = url;
+    }
+  }
+}
+
 export function publishMatches(list: Match[]) {
   lastUpdate = Date.now();
   for (const m of list) matches.set(m.id, m);
+  warmLogos(list);
   subs.forEach((f) => f());
 }
 

@@ -6,7 +6,8 @@ import { formatShortDate, formatTime } from '../lib/date';
 import { isStale } from '../lib/matchStats';
 import { IconBall, IconWarn } from './icons';
 import { openMatch } from '../lib/matchStore';
-import { initials } from '../lib/logos';
+import { initials, sizedLogo } from '../lib/logos';
+export { sizedLogo };
 import { scorers } from '../lib/scorers';
 
 const openProps = (id: string) => ({
@@ -42,14 +43,6 @@ export function Chips<T extends string>({ value, options, onChange }: { value: T
   );
 }
 
-/** Logo ESPN redimensionné côté ESPN (≈ 7 Ko au lieu de 60 Ko), à 3× la taille affichée pour les écrans Retina. */
-export function sizedLogo(url: string, size: number): string {
-  const m = /^https:\/\/a\.espncdn\.com(\/i\/.+\.png)$/.exec(url);
-  if (!m) return url;
-  const px = size <= 24 ? 72 : size <= 40 ? 128 : 220;
-  return `https://a.espncdn.com/combiner/i?img=${m[1]}&w=${px}&h=${px}`;
-}
-
 export function Crest({ team, size }: { team: Team; size: number }) {
   // 0 : logo redimensionné · 1 : logo d'origine · 2 : initiales
   const [attempt, setAttempt] = useState(0);
@@ -73,7 +66,7 @@ export function Crest({ team, size }: { team: Team; size: number }) {
       width={size}
       height={size}
       alt=""
-      loading="lazy"
+      loading="eager"
       decoding="async"
       crossOrigin="anonymous"
       onError={() => setAttempt((n) => n + 1)}
