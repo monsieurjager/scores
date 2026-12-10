@@ -43,7 +43,12 @@ function App() {
       setHome((n) => n + 1);
     }
     setTab(id);
-    window.scrollTo({ top: 0, behavior: tab === id ? 'smooth' : 'auto' });
+    // Sur l'accueil de Scores, la page est reconstruite : on remonte une fois qu'elle est en place (sinon le défilement s'arrête à mi-chemin)
+    if (id === 'today' && tab === 'today') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }));
+      setTimeout(() => window.scrollTo({ top: 0, behavior: 'auto' }), 120);
+    } else window.scrollTo({ top: 0, behavior: tab === id ? 'smooth' : 'auto' });
   };
   const sheets = useSheets();
   const top = sheets[sheets.length - 1];

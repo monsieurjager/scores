@@ -191,7 +191,7 @@ export interface TeamEntry {
 
 export interface MatchProvider {
   /** `only` : ne recharger que ces compétitions (rafraîchissement live). */
-  getMatches(dayKey: string, signal?: AbortSignal, only?: string[]): Promise<Match[]>;
+  getMatches(dayKey: string, signal?: AbortSignal, only?: string[], onProgress?: (soFar: Match[]) => void): Promise<Match[]>;
   /** Prochains matchs à venir (toutes compétitions suivies), triés par date. */
   getUpcoming(signal?: AbortSignal): Promise<Match[]>;
   /** Statistiques, compositions et remplacements d'un match (1 appel). */

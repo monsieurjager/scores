@@ -44,8 +44,10 @@ export function useMatches(dayKey: string) {
           silent = true;
         } else setState({ status: 'loading' });
       }
+      // Rien en mémoire : on montre les matchs au fur et à mesure que les championnats répondent
+      const progressive = !only && !silent;
       try {
-        const fresh = await provider.getMatches(dayKey, ctl.signal, only);
+        const fresh = await provider.getMatches(dayKey, ctl.signal, only, progressive ? (soFar) => !ctl.signal.aborted && setState({ status: 'ready', matches: soFar }) : undefined);
         if (ctl.signal.aborted) return;
         // Journée incomplète (des championnats n'ont pas répondu) : affichée, mais pas mémorisée, et réessayée
         const partial = !only && (fresh as Match[] & { partial?: boolean }).partial === true;

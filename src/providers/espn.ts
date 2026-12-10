@@ -157,13 +157,26 @@ const byDay = (comp: Competition, dayKey: string, signal?: AbortSignal, fresh = 
 };
 
 export const espnProvider: MatchProvider = {
-  async getMatches(dayKey, signal, only) {
+  async getMatches(dayKey, signal, only, onProgress) {
     const comps = enabledCompetitions().filter((c) => !only || only.includes(c.id));
     if (!only) requestStats.lastDay = { requested: 0, skipped: 0 };
     // ESPN découpe les jours à l'heure de la côte est des États-Unis : pour les tests de rugby
     // (matchs tôt le matin à Paris, dans l'hémisphère sud) on lit aussi la veille.
     const plan = comps.flatMap((c) => (c.sport === 'rugby' && c.onlyTeams ? [addDays(dayKey, -1), dayKey] : [dayKey]).map((d) => ({ c, d })));
-    const run = (items: typeof plan) => Promise.allSettled(items.map(({ c, d }) => byDay(c, d, signal, !!only)));
+    // Affichage progressif : chaque championnat qui répond est montré tout de suite, sans attendre le plus lent
+    const soFar = new Map<string, Match>();
+    const run = (items: typeof plan) =>
+      Promise.allSettled(
+        items.map(({ c, d }) =>
+          byDay(c, d, signal, !!only).then((ms) => {
+            if (onProgress && !signal?.aborted && ms.length > 0) {
+              for (const m of ms) if (dayKeyOf(m.kickoff) === dayKey) soFar.set(m.id, m);
+              onProgress([...soFar.values()].sort((a, b) => a.kickoff.localeCompare(b.kickoff)));
+            }
+            return ms;
+          }),
+        ),
+      );
     let results = await run(plan);
     // Championnats en échec (réseau lent, délai dépassé) : une nouvelle tentative avant de renoncer
     let failed = plan.filter((_, i) => results[i].status === 'rejected');
