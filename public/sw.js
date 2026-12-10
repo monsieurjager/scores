@@ -44,7 +44,6 @@ async function networkFirst(req, cacheName, key, max, timeoutMs = 8000) {
 async function cacheFirst(req, cacheName, max) {
   const cache = await caches.open(cacheName);
   const hit = await cache.match(req);
-  if (hit) return hit; // logo déjà connu : servi tout de suite, sans nouvelle requête
   const refresh = fetch(req)
     .then((res) => {
       // Logos : uniquement les vraies images (une réponse « opaque » peut cacher une erreur)

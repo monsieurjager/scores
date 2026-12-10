@@ -42,11 +42,3 @@ export function initials(name: string): string {
   const main = words.find((w) => w.length > 3) ?? words[0] ?? '?';
   return main.slice(0, 3).toUpperCase();
 }
-
-/** Logo ESPN redimensionné côté ESPN (≈ 7 Ko au lieu de 60 Ko), à 3× la taille affichée pour les écrans Retina. */
-export function sizedLogo(url: string, size: number): string {
-  const m = /^https:\/\/a\.espncdn\.com(\/i\/.+\.png)$/.exec(url);
-  if (!m) return url;
-  const px = size <= 24 ? 72 : size <= 48 ? 128 : 220; // 128 px couvre l'écusson de carte (direct ou compact) en Retina
-  return `https://a.espncdn.com/combiner/i?img=${m[1]}&w=${px}&h=${px}`;
-}
