@@ -869,3 +869,11 @@ button.detail-team:active { transform: scale(.96); }
 .sc.compact .sc-date { font-size: 10px; white-space: nowrap; }
 .sc.compact .sc-main { grid-template-columns: minmax(0, 1fr) auto 38px auto minmax(0, 1fr); gap: 6px; }
 .sc.compact .sc-team { font-size: 13.5px; gap: 7px; letter-spacing: -.01em; }
+/* Carte compacte un peu plus généreuse : écussons plus visibles */
+.sc.compact { padding: 12px 14px; border-radius: 18px; }
+.sc.compact .sc-team { font-size: 14.5px; gap: 10px; }
+.sc.compact .sc-score { font-size: 26px; }
+.sc.compact .sc-main { grid-template-columns: minmax(0, 1fr) auto 40px auto minmax(0, 1fr); gap: 8px; }
+.live-list:has(> .sc.compact) { gap: 10px; }
+.sc.compact .sc-team { font-size: 14px; gap: 8px; letter-spacing: -.015em; }
+.sc.compact .sc-main { grid-template-columns: minmax(0, 1fr) auto 34px auto minmax(0, 1fr); gap: 6px; }

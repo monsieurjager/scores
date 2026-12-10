@@ -266,8 +266,12 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
   // Grande carte pour le direct ; ligne compacte pour les matchs terminés ou à venir (plus de matchs à l'écran)
   const compact = !(big ?? live);
   const max = compact ? 10 : 15;
-  const label = (t: Team) => (t.name.length <= max ? t.name : t.mid && t.mid.length < t.name.length ? t.mid : t.name);
-  const crest = compact ? 26 : 42;
+  const label = (t: Team) => {
+    const n = t.name.length <= max ? t.name : t.mid && t.mid.length < t.name.length ? t.mid : t.name;
+    // Carte compacte : « Le Havre AC » → « Le Havre » (suffixes de club inutiles)
+    return compact && n.length > max ? n.replace(/\s+(AC|FC|CF|SC|AFC|SK|FK|BK|CD|UD)$/, '') : n;
+  };
+  const crest = compact ? 34 : 42;
   return (
     <li class={`sc${live ? ' is-live' : ''}${compact ? ' compact' : ''}`} style={{ '--t1': hex(m.home.color, 'ff'), '--t2': hex(m.away.color, 'ff') }} aria-label={`${m.home.name} contre ${m.away.name}, détail du match`} {...openProps(m.id)}>
       {withComp && (
