@@ -73,7 +73,7 @@ export function Crest({ team, size }: { team: Team; size: number }) {
       width={size}
       height={size}
       alt=""
-      loading="lazy"
+      loading="eager"
       decoding="async"
       crossOrigin="anonymous"
       onError={() => setAttempt((n) => n + 1)}
