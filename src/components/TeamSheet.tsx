@@ -128,7 +128,7 @@ export function TeamSheet({ sport, team, national, canGoBack, onBack }: { sport:
           )}
           {nm && (
             <Section title="Prochain match">
-              <ScoreCard m={nm} />
+              <ScoreCard m={nm} big />
             </Section>
           )}
           {form.length > 0 && (

@@ -252,7 +252,7 @@ export function CompGroup({ id, matches, onOpen }: { id: string; matches: Match[
  * Carte de match « à la Apple Sports » : horizontale et compacte.
  * Écussons sur les bords, scores en grand près du centre, statut au milieu, buteurs en petit dessous.
  */
-export function ScoreCard({ m, withComp = true }: { m: Match; withComp?: boolean }) {
+export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; withComp?: boolean; big?: boolean; withDate?: boolean }) {
   const comp = competitionById(m.competitionId);
   const s = scoreOf(m);
   const sport = comp?.sport ?? 'football';
@@ -262,10 +262,14 @@ export function ScoreCard({ m, withComp = true }: { m: Match; withComp?: boolean
   const hs = started ? scorers(m.events ?? [], m.home.id, sport) : [];
   const as = started ? scorers(m.events ?? [], m.away.id, sport) : [];
   const lose = (side: 'home' | 'away') => done && s && (side === 'home' ? s[0] < s[1] : s[1] < s[0]);
-  const label = (t: Team) => (t.name.length <= 15 ? t.name : t.mid && t.mid.length <= 15 ? t.mid : t.name);
   const p = progressOf(m, sport);
+  // Grande carte pour le direct ; ligne compacte pour les matchs terminés ou à venir (plus de matchs à l'écran)
+  const compact = !(big ?? live);
+  const max = compact ? 10 : 15;
+  const label = (t: Team) => (t.name.length <= max ? t.name : t.mid && t.mid.length < t.name.length ? t.mid : t.name);
+  const crest = compact ? 26 : 42;
   return (
-    <li class={`sc${live ? ' is-live' : ''}`} style={{ '--t1': hex(m.home.color, 'ff'), '--t2': hex(m.away.color, 'ff') }} aria-label={`${m.home.name} contre ${m.away.name}, détail du match`} {...openProps(m.id)}>
+    <li class={`sc${live ? ' is-live' : ''}${compact ? ' compact' : ''}`} style={{ '--t1': hex(m.home.color, 'ff'), '--t2': hex(m.away.color, 'ff') }} aria-label={`${m.home.name} contre ${m.away.name}, détail du match`} {...openProps(m.id)}>
       {withComp && (
         <div class="sc-top">
           <CompLogo id={m.competitionId} size={14} />
@@ -274,7 +278,7 @@ export function ScoreCard({ m, withComp = true }: { m: Match; withComp?: boolean
       )}
       <div class="sc-main">
         <div class={`sc-team${lose('home') ? ' lose' : ''}`}>
-          <Crest team={m.home} size={42} />
+          <Crest team={m.home} size={crest} />
           <span>{label(m.home)}</span>
         </div>
         <span class={`sc-score tnum${lose('home') ? ' lose' : ''}`}>{started ? s![0] : ''}</span>
@@ -288,17 +292,17 @@ export function ScoreCard({ m, withComp = true }: { m: Match; withComp?: boolean
           ) : (
             <>
               <span class="sc-time tnum">{formatTime(m.kickoff).replace(' h ', ':').replace(' h', ':00')}</span>
-              <span class="sc-date">{formatShortDate(m.kickoff)}</span>
+              {(withDate ?? (!compact || new Date(m.kickoff).toDateString() !== new Date().toDateString())) && <span class="sc-date">{formatShortDate(m.kickoff)}</span>}
             </>
           )}
         </div>
         <span class={`sc-score tnum${lose('away') ? ' lose' : ''}`}>{started ? s![1] : ''}</span>
         <div class={`sc-team${lose('away') ? ' lose' : ''}`}>
-          <Crest team={m.away} size={42} />
+          <Crest team={m.away} size={crest} />
           <span>{label(m.away)}</span>
         </div>
       </div>
-      {(hs.length > 0 || as.length > 0) && (
+      {!compact && (hs.length > 0 || as.length > 0) && (
         <div class="sc-scorers">
           <p>{hs.join(' · ')}</p>
           <p>{as.join(' · ')}</p>

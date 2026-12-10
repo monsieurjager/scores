@@ -157,7 +157,7 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
           {favMatches.length > 0 && (
             <Section title="Mes équipes">
               {favMatches.map((m) => (
-                <ScoreCard key={m.id} m={m} />
+                <ScoreCard key={m.id} m={m} withDate={false} />
               ))}
             </Section>
           )}
@@ -173,7 +173,7 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
                 </button>
                 <ul class="live-list">
                   {g.matches.map((m) => (
-                    <ScoreCard key={m.id} m={m} withComp={false} />
+                    <ScoreCard key={m.id} m={m} withComp={false} withDate={false} />
                   ))}
                 </ul>
               </section>
