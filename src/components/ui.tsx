@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import type { Match, Team } from '../types';
 import { competitionById } from '../config/competitions';
 import { formatShortDate, formatTime } from '../lib/date';
-import { isStale } from '../lib/matchStats';
+import { clockLabel, isStale } from '../lib/matchStats';
 import { IconBall, IconWarn } from './icons';
 import { openMatch } from '../lib/matchStore';
 import { initials } from '../lib/logos';
@@ -196,7 +196,7 @@ export function MatchRow({ m }: { m: Match }) {
   const live = m.status === 'live';
   const done = m.status === 'finished';
   const stale = isStale(m);
-  const st = live ? m.clock : done ? 'Fin' : m.status === 'postponed' ? 'Rep.' : stale ? 'n.c.' : formatTime(m.kickoff).replace(' h 00', ' h');
+  const st = live ? clockLabel(m) : done ? 'Fin' : m.status === 'postponed' ? 'Rep.' : stale ? 'n.c.' : formatTime(m.kickoff).replace(' h 00', ' h');
   const hw = done && s && s[0] > s[1];
   const aw = done && s && s[1] > s[0];
   return (
@@ -288,7 +288,7 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
         <span class={`sc-score tnum${lose('home') ? ' lose' : ''}`}>{started ? s![0] : ''}</span>
         <div class="sc-mid">
           {live ? (
-            <span class="sc-live tnum">{m.clock}</span>
+            <span class="sc-live tnum">{clockLabel(m)}</span>
           ) : done ? (
             <span class="sc-status">Fin</span>
           ) : m.status === 'postponed' ? (

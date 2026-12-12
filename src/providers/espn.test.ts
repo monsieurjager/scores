@@ -97,3 +97,27 @@ describe('chargement d\'une journée : championnats en échec', () => {
     expect(r.length).toBeGreaterThan(0);
   });
 });
+
+describe('rugby : horloge ESPN figée', () => {
+  const rugby = competitionById('nations')!;
+  const live = (period: number, clock: number, name: string) => ({
+    ...event({ state: 'in', name, clock: "1'", home: ['9', 'France', 'FRA'], away: ['5', 'South Africa', 'SOU'] }),
+    date: new Date(Date.now() - 78 * 60_000).toISOString(),
+    status: { clock, period, displayClock: "1'", type: { name, state: 'in' as const } },
+  });
+  it('minute estimée et signalée quand ESPN laisse l\'horloge à 0', () => {
+    const m = normalize(live(2, 0, 'STATUS_SECOND_HALF'), rugby)!;
+    expect(m.clockApprox).toBe(true);
+    expect(m.clock).toBe("59'");
+  });
+  it('mi-temps : « MT », jamais estimée', () => {
+    const m = normalize(live(1, 0, 'STATUS_HALFTIME'), rugby)!;
+    expect(m.clock).toBe('MT');
+    expect(m.clockApprox).toBeUndefined();
+  });
+  it('horloge valide d\'ESPN : conservée telle quelle', () => {
+    const m = normalize(live(2, 3300, 'STATUS_SECOND_HALF'), rugby)!;
+    expect(m.clockApprox).toBeUndefined();
+    expect(m.clock).toBe("1'");
+  });
+});

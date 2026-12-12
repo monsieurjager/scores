@@ -19,6 +19,8 @@ export interface MatchSnap {
   state: 'pre' | 'in' | 'post';
   statusName: string;
   clock: string;
+  /** Rugby : ESPN laisse l'horloge à 0 ; mi-temps en cours et coup d'envoi servent à estimer la minute. */
+  clockBroken?: { period: number; kickoff: number };
   home: { id: string; name: string; short?: string; color?: string };
   away: { id: string; name: string; short?: string; color?: string };
   hs: number;

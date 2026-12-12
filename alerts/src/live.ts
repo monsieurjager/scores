@@ -1,6 +1,7 @@
 // Activités en direct (écran verrouillé, Dynamic Island) : contenu affiché, à partir d'un relevé de match.
 // Les noms des champs correspondent exactement à MatchAttributes (app iPhone).
 import type { MatchSnap } from './detect.ts';
+import { rugbyMinute } from '../../src/lib/rugbyClock.ts';
 
 export interface LiveTeam { id: string; name: string; short: string; color: string }
 export interface LiveContent { status: 'pre' | 'in' | 'post'; homeScore: number; awayScore: number; clock: string; lastEvent?: string }
@@ -16,7 +17,13 @@ export function lastEvent(m: MatchSnap): string | undefined {
 }
 
 export function liveContent(m: MatchSnap): LiveContent {
-  const clock = m.state === 'post' ? 'Terminé' : m.statusName === 'STATUS_HALFTIME' ? 'MT' : m.state === 'in' ? m.clock : '';
+  let live = m.clock;
+  if (m.clockBroken && m.statusName !== 'STATUS_HALFTIME' && m.statusName !== 'STATUS_END_PERIOD') {
+    // Rugby : minute estimée, signalée par « ~ » (ESPN ne la donne pas)
+    const last = Math.max(0, ...m.scoring.map((e) => Number(/^(\d+)/.exec(e.clock)?.[1] ?? 0)));
+    live = `~${rugbyMinute(m.clockBroken.period, m.clockBroken.kickoff, Date.now(), last)}`;
+  }
+  const clock = m.state === 'post' ? 'Terminé' : m.statusName === 'STATUS_HALFTIME' ? 'MT' : m.state === 'in' ? live : '';
   const c: LiveContent = { status: m.state, homeScore: m.hs, awayScore: m.as, clock };
   const ev = lastEvent(m);
   if (ev) c.lastEvent = ev;

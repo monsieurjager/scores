@@ -163,6 +163,8 @@ export interface Match {
   status: MatchStatus;
   /** Minute affichée en direct : « 67' », « MT », « 2e MT »… */
   clock?: string;
+  /** Minute estimée (rugby : ESPN ne la fournit pas) : affichée avec un « ~ ». */
+  clockApprox?: boolean;
   home: Team;
   away: Team;
   homeScore?: number;

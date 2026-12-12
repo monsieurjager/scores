@@ -7,6 +7,7 @@ import { frenchName } from '../config/teamNames';
 import { enabledCompetitions } from '../lib/settings';
 import { knownRestDay, rememberCalendar } from '../lib/calendar';
 import { addDays, dayKeyOf, todayKey } from '../lib/date';
+import { rugbyMinute } from '../lib/rugbyClock';
 
 /**
  * Adaptateur ESPN (API publique non officielle, sans clé).
@@ -43,7 +44,7 @@ interface EspnDetail {
 export interface EspnEvent {
   id: string;
   date: string;
-  status: { displayClock?: string; type: { name: string; state: 'pre' | 'in' | 'post' } };
+  status: { clock?: number; period?: number; displayClock?: string; type: { name: string; state: 'pre' | 'in' | 'post' } };
   competitions: { competitors: EspnCompetitor[]; details?: EspnDetail[] }[];
 }
 
@@ -119,17 +120,27 @@ export function normalize(e: EspnEvent, comp: Competition): Match | null {
   const status = toStatus(e);
   const hasScore = status === 'live' || status === 'finished';
   const num = (s?: string) => (hasScore && s != null && s !== '' ? Number(s) : undefined);
+  const events = toEvents(c.details, comp.sport);
+  let clock = status === 'live' ? toClock(e) : undefined;
+  let clockApprox: boolean | undefined;
+  // Rugby : ESPN laisse l'horloge à 0 (« 1' ») pendant tout le match → minute estimée
+  if (status === 'live' && comp.sport === 'rugby' && !e.status.clock && (e.status.period === 1 || e.status.period === 2) && clock !== 'MT' && clock !== 'Pause') {
+    const last = Math.max(0, ...(events ?? []).map((x) => Number(/^(\d+)/.exec(x.clock)?.[1] ?? 0)));
+    clock = rugbyMinute(e.status.period, new Date(e.date).getTime(), Date.now(), last);
+    clockApprox = true;
+  }
   return {
     id: `${comp.id}-${e.id}`,
     competitionId: comp.id,
     kickoff: new Date(e.date).toISOString(),
     status,
-    clock: status === 'live' ? toClock(e) : undefined,
+    clock,
+    ...(clockApprox ? { clockApprox } : {}),
     home: toTeam(home.team, !!comp.onlyTeams, comp.sport),
     away: toTeam(away.team, !!comp.onlyTeams, comp.sport),
     homeScore: num(home.score),
     awayScore: num(away.score),
-    events: toEvents(c.details, comp.sport),
+    events,
   };
 }
 

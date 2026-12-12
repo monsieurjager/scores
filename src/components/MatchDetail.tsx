@@ -3,7 +3,7 @@ import type { FormResult, Lineup, Match, MatchEvent, MatchSummary, StandingsTabl
 import { averages, h2hRecord, rugbyBreakdown, streak } from '../lib/prematch';
 import { competitionById } from '../config/competitions';
 import { formatShortDate, formatTime } from '../lib/date';
-import { halfTimeScore, isStale } from '../lib/matchStats';
+import { clockLabel, halfTimeScore, isStale } from '../lib/matchStats';
 import { lastUpdateAt, pushSheet, useMatch } from '../lib/matchStore';
 import { useSummary } from '../hooks/useSummary';
 import { useStandings } from '../hooks/useStandings';
@@ -131,7 +131,7 @@ function Flow({ m, events, sport }: { m: Match; events: MatchEvent[]; sport: Spo
     <div class="glass-panel flow">
       <div class="flow-legend">
         <span>{m.home.short || m.home.name}</span>
-        <span class="tnum">{m.status === 'live' ? `${m.clock} / ${total}'` : m.status === 'finished' ? 'Terminé' : ''}</span>
+        <span class="tnum">{m.status === 'live' ? `${clockLabel(m)} / ${total}'` : m.status === 'finished' ? 'Terminé' : ''}</span>
       </div>
       <div class="flow-track" role="img" aria-label="Frise des buts et des cartons">
         <div class="flow-line" />
@@ -397,7 +397,7 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
             {live ? (
               <span class="mhero-live">
                 <span class="live-dot" />
-                {m.clock}
+                {clockLabel(m)}
               </span>
             ) : (
               <span class="mhero-status">{done ? 'Terminé' : m.status === 'postponed' ? 'Reporté' : stale ? 'Score non communiqué' : formatShortDate(m.kickoff)}</span>

@@ -1,5 +1,8 @@
 import type { Competition, Match } from '../types';
 
+/** Minute à afficher : « ~62' » quand elle est estimée (rugby). */
+export const clockLabel = (m: Pick<Match, 'clock' | 'clockApprox'>) => (m.clockApprox && m.clock && /^\d/.test(m.clock) ? `~${m.clock}` : m.clock);
+
 const baseMinute = (clock: string) => Number(/^(\d+)/.exec(clock)?.[1] ?? 0);
 
 /**

@@ -9,7 +9,7 @@ interface EspnTeam { id: string; displayName: string; shortDisplayName?: string;
 interface EspnEvent {
   id: string;
   date: string;
-  status: { displayClock?: string; type: { name: string; state: 'pre' | 'in' | 'post' } };
+  status: { clock?: number; period?: number; displayClock?: string; type: { name: string; state: 'pre' | 'in' | 'post' } };
   competitions: { competitors: { homeAway: 'home' | 'away'; score?: string; team: EspnTeam }[]; details?: { type: { text: string }; clock?: { displayValue?: string }; team?: { id: string }; scoringPlay?: boolean; redCard?: boolean; penaltyKick?: boolean; ownGoal?: boolean; athletesInvolved?: { id?: string; shortName?: string; displayName?: string }[] }[] }[];
 }
 
@@ -52,6 +52,7 @@ function parse(e: EspnEvent, comp: Competition): Parsed | null {
       state,
       statusName: e.status.type.name,
       clock: e.status.displayClock?.replace("'+", '+') ?? '',
+      ...(comp.sport === 'rugby' && state === 'in' && !e.status.clock && (e.status.period === 1 || e.status.period === 2) ? { clockBroken: { period: e.status.period, kickoff: new Date(e.date).getTime() } } : {}),
       home: { id: String(h.team.id), name: nm(h.team), short: h.team.abbreviation ?? '', color: h.team.color ?? '' },
       away: { id: String(a.team.id), name: nm(a.team), short: a.team.abbreviation ?? '', color: a.team.color ?? '' },
       hs: state === 'pre' ? 0 : Number(h.score ?? 0),

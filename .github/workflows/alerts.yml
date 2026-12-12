@@ -5,7 +5,7 @@ name: Service d'alertes
 on:
   push:
     branches: [main]
-    paths: ['alerts/**', 'src/config/**', 'src/data/**', '.github/workflows/alerts.yml']
+    paths: ['alerts/**', 'src/config/**', 'src/data/**', 'src/lib/rugbyClock.ts', '.github/workflows/alerts.yml']
   workflow_dispatch:
 
 permissions:
