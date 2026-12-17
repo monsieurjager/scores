@@ -106,7 +106,7 @@ function Alerts() {
 
 const GROUPS: { title: string; match: (c: (typeof COMPETITIONS)[number]) => boolean }[] = [
   { title: 'Foot · clubs', match: (c) => c.sport === 'football' && !isNational(c) && !c.cup },
-  { title: 'Foot · coupes nationales', match: (c) => c.sport === 'football' && !!c.cup },
+  { title: 'Foot · coupes et trophées', match: (c) => c.sport === 'football' && !!c.cup },
   { title: 'Foot · sélections', match: (c) => c.sport === 'football' && isNational(c) },
   { title: 'Rugby · clubs', match: (c) => c.sport === 'rugby' && !isNational(c) },
   { title: 'Rugby · XV de France', match: (c) => c.sport === 'rugby' && isNational(c) },
