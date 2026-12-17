@@ -41,6 +41,26 @@ const write = (next: Fav[]) => {
   window.dispatchEvent(new Event('favorites-changed'));
 };
 
+/** Équipes de départ, ajoutées une seule fois (le retrait par l'utilisateur reste définitif). */
+const SEED_KEY = 'favorites.seed.v1';
+const T = (s: string, i: string) => `https://a.espncdn.com/i/teamlogos/${s}/500/${i}.png`;
+const SEED: Fav[] = [
+  { key: 'football:160', id: '160', sport: 'football', name: 'Paris Saint-Germain', logo: T('soccer', '160'), color: '011F68' },
+  { key: 'football:176', id: '176', sport: 'football', name: 'Marseille', logo: T('soccer', '176'), color: '1CA6E8' },
+  { key: 'football:83', id: '83', sport: 'football', name: 'Barcelona', logo: T('soccer', '83'), color: '990000' },
+  { key: 'football:478', id: '478', sport: 'football', name: 'France', logo: 'https://a.espncdn.com/i/teamlogos/countries/500/fra.png', color: '000080' },
+  { key: 'rugby:25922', id: '25922', sport: 'rugby', name: 'Stade Toulousain', logo: T('rugby/teams', '25922'), color: 'C8102E' },
+  { key: 'rugby:25916', id: '25916', sport: 'rugby', name: 'Castres Olympique', logo: T('rugby/teams', '25916'), color: '000066' },
+];
+try {
+  if (!localStorage.getItem(SEED_KEY)) {
+    localStorage.setItem(SEED_KEY, '1');
+    write([...state, ...SEED.filter((f) => !state.some((x) => x.key === f.key))]);
+  }
+} catch {
+  /* stockage indisponible */
+}
+
 export const getFavorites = () => state;
 
 export function useFavorites() {
