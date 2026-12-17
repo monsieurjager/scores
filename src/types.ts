@@ -165,6 +165,10 @@ export interface Match {
   clock?: string;
   /** Minute estimée (rugby : ESPN ne la fournit pas) : affichée avec un « ~ ». */
   clockApprox?: boolean;
+  /** Coupes : tirs au but (match terminé ou en cours). */
+  shootout?: { home: number; away: number };
+  /** Coupes : match décidé en prolongation. */
+  extraTime?: boolean;
   home: Team;
   away: Team;
   homeScore?: number;
@@ -182,6 +186,8 @@ export interface Competition {
   logo?: string;
   /** Rugby : ne garder que les matchs impliquant ces équipes. */
   onlyTeams?: string[];
+  /** Coupe nationale (Coupe de France, FA Cup…) : groupée à part dans les réglages. */
+  cup?: boolean;
   /** Clubs : ne garder que les matchs impliquant ces équipes (identifiants ESPN). */
   onlyTeamIds?: string[];
 }

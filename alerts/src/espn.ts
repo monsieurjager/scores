@@ -10,7 +10,7 @@ interface EspnEvent {
   id: string;
   date: string;
   status: { clock?: number; period?: number; displayClock?: string; type: { name: string; state: 'pre' | 'in' | 'post' } };
-  competitions: { competitors: { homeAway: 'home' | 'away'; score?: string; team: EspnTeam }[]; details?: { type: { text: string }; clock?: { displayValue?: string }; team?: { id: string }; scoringPlay?: boolean; redCard?: boolean; penaltyKick?: boolean; ownGoal?: boolean; athletesInvolved?: { id?: string; shortName?: string; displayName?: string }[] }[] }[];
+  competitions: { competitors: { homeAway: 'home' | 'away'; score?: string; shootoutScore?: number; team: EspnTeam }[]; details?: { type: { text: string }; clock?: { displayValue?: string }; team?: { id: string }; scoringPlay?: boolean; redCard?: boolean; penaltyKick?: boolean; shootout?: boolean; ownGoal?: boolean; athletesInvolved?: { id?: string; shortName?: string; displayName?: string }[] }[] }[];
 }
 
 const RUGBY: Record<string, ScoringEvent['kind'] | 'red'> = { try: 'try', conversion: 'conversion', 'penalty goal': 'penaltygoal', 'drop goal': 'dropgoal', 'penalty try': 'penaltytry', 'red card': 'red' };
@@ -31,7 +31,7 @@ function parse(e: EspnEvent, comp: Competition): Parsed | null {
   const scoring: ScoringEvent[] = [];
   const reds: MatchSnap['reds'] = [];
   for (const d of c!.details ?? []) {
-    if (!d.team) continue;
+    if (!d.team || d.shootout) continue;
     const player = d.athletesInvolved?.[0]?.displayName ?? d.athletesInvolved?.[0]?.shortName;
     const playerId = d.athletesInvolved?.[0]?.id ? String(d.athletesInvolved[0].id) : undefined;
     const clock = d.clock?.displayValue?.replace("'+", '+') ?? '';
@@ -52,6 +52,7 @@ function parse(e: EspnEvent, comp: Competition): Parsed | null {
       state,
       statusName: e.status.type.name,
       clock: e.status.displayClock?.replace("'+", '+') ?? '',
+      ...(typeof h.shootoutScore === 'number' && typeof a.shootoutScore === 'number' ? { shootout: [h.shootoutScore, a.shootoutScore] as [number, number] } : {}),
       ...(comp.sport === 'rugby' && state === 'in' && !e.status.clock && (e.status.period === 1 || e.status.period === 2) ? { clockBroken: { period: e.status.period, kickoff: new Date(e.date).getTime() } } : {}),
       home: { id: String(h.team.id), name: nm(h.team), short: h.team.abbreviation ?? '', color: h.team.color ?? '' },
       away: { id: String(a.team.id), name: nm(a.team), short: a.team.abbreviation ?? '', color: a.team.color ?? '' },

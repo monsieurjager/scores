@@ -19,6 +19,8 @@ export interface MatchSnap {
   state: 'pre' | 'in' | 'post';
   statusName: string;
   clock: string;
+  /** Coupes : tirs au but (la séance décide du vainqueur quand le score est à égalité). */
+  shootout?: [number, number];
   /** Rugby : ESPN laisse l'horloge à 0 ; mi-temps en cours et coup d'envoi servent à estimer la minute. */
   clockBroken?: { period: number; kickoff: number };
   home: { id: string; name: string; short?: string; color?: string };
@@ -144,7 +146,7 @@ export function detect(prev: Stored | undefined, m: MatchSnap, now = Date.now())
   for (const r of m.reds.slice(prev.red)) push('red', `🟥 Carton rouge · ${teamName(r.teamId)}`, [line(r.clock, r.player), score].filter(Boolean).join('\n'));
 
   if (m.statusName === 'STATUS_HALFTIME' && !prev.ht) push('halftime', '⏸️ Mi-temps', `${score}\n${m.compName}`);
-  if (prev.s !== 'post' && m.state === 'post') push('fulltime', '🏁 Fin du match', `${score}\n${m.compName}`);
+  if (prev.s !== 'post' && m.state === 'post') push('fulltime', '🏁 Fin du match', `${score}${m.shootout ? ` (t.a.b. ${m.shootout[0]}–${m.shootout[1]})` : ''}\n${m.compName}`);
 
   return { alerts, next };
 }

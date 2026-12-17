@@ -877,3 +877,6 @@ button.detail-team:active { transform: scale(.96); }
 .live-list:has(> .sc.compact) { gap: 10px; }
 .sc.compact .sc-team { font-size: 14px; gap: 8px; letter-spacing: -.015em; }
 .sc.compact .sc-main { grid-template-columns: minmax(0, 1fr) auto 34px auto minmax(0, 1fr); gap: 6px; }
+/* Tirs au but / prolongation sous « Fin » */
+.sc.compact .sc-main { grid-template-columns: minmax(0, 1fr) auto minmax(34px, auto) auto minmax(0, 1fr); }
+.sc-mid .sc-date { white-space: nowrap; }

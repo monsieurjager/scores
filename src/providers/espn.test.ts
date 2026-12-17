@@ -121,3 +121,36 @@ describe('rugby : horloge ESPN figée', () => {
     expect(m.clock).toBe("1'");
   });
 });
+
+describe('coupes nationales : prolongation et tirs au but', () => {
+  const cup = competitionById('ci')!;
+  const final = (name: string, so?: [number, number]) => {
+    const e = event({ state: 'post', name, home: ['114', 'Napoli', 'NAP'], away: ['109', 'Fiorentina', 'FIO'], hs: '1', as: '1' });
+    if (so) {
+      (e.competitions[0].competitors[0] as { shootoutScore?: number }).shootoutScore = so[0];
+      (e.competitions[0].competitors[1] as { shootoutScore?: number }).shootoutScore = so[1];
+    }
+    return e;
+  };
+  it('tirs au but : score de la séance conservé', () => {
+    const m = normalize(final('STATUS_FINAL_PEN', [4, 5]), cup)!;
+    expect(m).toMatchObject({ status: 'finished', homeScore: 1, awayScore: 1, shootout: { home: 4, away: 5 } });
+  });
+  it('prolongation : signalée, sans tirs au but', () => {
+    const m = normalize(final('STATUS_FINAL_AET'), cup)!;
+    expect(m.extraTime).toBe(true);
+    expect(m.shootout).toBeUndefined();
+  });
+  it('temps réglementaire : ni prolongation ni tirs au but', () => {
+    const m = normalize(final('STATUS_FULL_TIME'), cup)!;
+    expect(m.extraTime).toBeUndefined();
+    expect(m.shootout).toBeUndefined();
+  });
+  it('les tirs de la séance ne sont pas des buts', () => {
+    const e = final('STATUS_FINAL_PEN', [4, 5]);
+    const mk = (shootout: boolean, clock: string) => ({ type: { id: '104', text: 'Penalty - Scored' }, clock: { displayValue: clock }, team: { id: '114' }, scoringPlay: true, penaltyKick: true, shootout, athletesInvolved: [{ displayName: 'X' }] });
+    (e.competitions[0] as { details?: unknown[] }).details = [mk(false, "30'"), mk(true, "92'"), mk(true, "93'")];
+    const m = normalize(e, cup)!;
+    expect((m.events ?? []).filter((x) => x.kind !== 'yellow' && x.kind !== 'red')).toHaveLength(1);
+  });
+});

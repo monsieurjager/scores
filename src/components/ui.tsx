@@ -261,7 +261,12 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
   const started = (live || done) && s;
   const hs = started ? scorers(m.events ?? [], m.home.id, sport) : [];
   const as = started ? scorers(m.events ?? [], m.away.id, sport) : [];
-  const lose = (side: 'home' | 'away') => done && s && (side === 'home' ? s[0] < s[1] : s[1] < s[0]);
+  // Perdant : score le plus bas ; à égalité (tirs au but), celui qui perd la séance
+  const lose = (side: 'home' | 'away') => {
+    if (!done || !s) return false;
+    if (s[0] === s[1] && m.shootout) return side === 'home' ? m.shootout.home < m.shootout.away : m.shootout.away < m.shootout.home;
+    return side === 'home' ? s[0] < s[1] : s[1] < s[0];
+  };
   const p = progressOf(m, sport);
   // Grande carte pour le direct ; ligne compacte pour les matchs terminés ou à venir (plus de matchs à l'écran)
   const compact = !(big ?? live);
@@ -290,7 +295,10 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
           {live ? (
             <span class="sc-live tnum">{clockLabel(m)}</span>
           ) : done ? (
-            <span class="sc-status">Fin</span>
+            <>
+              <span class="sc-status">{m.shootout ? 'T.a.b.' : 'Fin'}</span>
+              {m.shootout ? <span class="sc-date tnum">{m.shootout.home}–{m.shootout.away}</span> : m.extraTime ? <span class="sc-date">Prol.</span> : null}
+            </>
           ) : m.status === 'postponed' ? (
             <span class="sc-status">Reporté</span>
           ) : (

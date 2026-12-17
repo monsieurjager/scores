@@ -28,6 +28,7 @@ interface EspnTeam {
 interface EspnCompetitor {
   homeAway: 'home' | 'away';
   score?: string;
+  shootoutScore?: number;
   team: EspnTeam;
 }
 interface EspnDetail {
@@ -38,6 +39,7 @@ interface EspnDetail {
   yellowCard?: boolean;
   redCard?: boolean;
   penaltyKick?: boolean;
+  shootout?: boolean;
   ownGoal?: boolean;
   athletesInvolved?: { displayName?: string; shortName?: string; fullName?: string }[];
 }
@@ -75,6 +77,7 @@ function toClock(e: EspnEvent): string | undefined {
   const n = e.status.type.name;
   if (n === 'STATUS_HALFTIME') return 'MT';
   if (n === 'STATUS_END_PERIOD' || n === 'STATUS_END_OF_REGULATION') return 'Pause';
+  if (/SHOOTOUT/.test(n)) return 'T.a.b.';
   const c = e.status.displayClock?.replace("'+", '+');
   return c && c !== "0'" ? c : 'En cours';
 }
@@ -93,6 +96,7 @@ const RUGBY_KINDS: Record<string, [EventKind, number]> = {
 export function toEvents(details: EspnDetail[] | undefined, sport: Competition['sport']): MatchEvent[] {
   const out: MatchEvent[] = [];
   (details ?? []).forEach((d, i) => {
+    if (d.shootout) return; // tirs au but : pas des buts
     let kind: EventKind | null = null;
     let points = 0;
     if (sport === 'rugby') {
@@ -121,6 +125,8 @@ export function normalize(e: EspnEvent, comp: Competition): Match | null {
   const hasScore = status === 'live' || status === 'finished';
   const num = (s?: string) => (hasScore && s != null && s !== '' ? Number(s) : undefined);
   const events = toEvents(c.details, comp.sport);
+  const so = (x: EspnCompetitor) => (typeof x.shootoutScore === 'number' ? x.shootoutScore : null);
+  const shootout = so(home) != null && so(away) != null ? { home: so(home)!, away: so(away)! } : undefined;
   let clock = status === 'live' ? toClock(e) : undefined;
   let clockApprox: boolean | undefined;
   // Rugby : ESPN laisse l'horloge à 0 (« 1' ») pendant tout le match → minute estimée
@@ -136,6 +142,8 @@ export function normalize(e: EspnEvent, comp: Competition): Match | null {
     status,
     clock,
     ...(clockApprox ? { clockApprox } : {}),
+    ...(shootout ? { shootout } : {}),
+    ...(e.status.type.name === 'STATUS_FINAL_AET' ? { extraTime: true } : {}),
     home: toTeam(home.team, !!comp.onlyTeams, comp.sport),
     away: toTeam(away.team, !!comp.onlyTeams, comp.sport),
     homeScore: num(home.score),

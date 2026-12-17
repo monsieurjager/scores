@@ -402,6 +402,12 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
             ) : (
               <span class="mhero-status">{done ? 'Terminé' : m.status === 'postponed' ? 'Reporté' : stale ? 'Score non communiqué' : formatShortDate(m.kickoff)}</span>
             )}
+            {m.shootout && (
+              <span class="mhero-sub tnum">
+                Tirs au but {m.shootout.home}–{m.shootout.away}
+              </span>
+            )}
+            {m.extraTime && !m.shootout && <span class="mhero-sub">Après prolongation</span>}
             {ht && (
               <span class="mhero-sub tnum">
                 Mi-temps {ht.home}–{ht.away}

@@ -19,6 +19,13 @@ export const COMPETITIONS: Competition[] = [
   { id: 'c1', sport: 'football', name: 'Ligue des champions', espn: { sport: 'soccer', league: 'uefa.champions' }, logo: LOGO(2) },
   { id: 'c3', sport: 'football', name: 'Ligue Europa', espn: { sport: 'soccer', league: 'uefa.europa' }, logo: LOGO(2310) },
   { id: 'c4', sport: 'football', name: 'Ligue Conférence', espn: { sport: 'soccer', league: 'uefa.europa.conf' }, logo: LOGO(20296) },
+  // Coupes nationales des cinq grands championnats
+  { id: 'cdf', sport: 'football', name: 'Coupe de France', espn: { sport: 'soccer', league: 'fra.coupe_de_france' }, logo: LOGO(182), cup: true },
+  { id: 'fa', sport: 'football', name: 'FA Cup', espn: { sport: 'soccer', league: 'eng.fa' }, logo: LOGO(40), cup: true },
+  { id: 'efl', sport: 'football', name: 'Carabao Cup', espn: { sport: 'soccer', league: 'eng.league_cup' }, logo: LOGO(41), cup: true },
+  { id: 'cdr', sport: 'football', name: 'Coupe du Roi', espn: { sport: 'soccer', league: 'esp.copa_del_rey' }, logo: LOGO(80), cup: true },
+  { id: 'ci', sport: 'football', name: "Coupe d'Italie", espn: { sport: 'soccer', league: 'ita.coppa_italia' }, logo: LOGO(2192), cup: true },
+  { id: 'dfb', sport: 'football', name: "Coupe d'Allemagne", espn: { sport: 'soccer', league: 'ger.dfb_pokal' }, logo: LOGO(2061), cup: true },
   // Équipe de France de football (matchs internationaux)
   { id: 'ldn', sport: 'football', name: 'Ligue des nations', espn: { sport: 'soccer', league: 'uefa.nations' }, logo: LOGO(2395), onlyTeams: BIG_NATIONS },
   { id: 'amical', sport: 'football', name: 'Match amical', espn: { sport: 'soccer', league: 'fifa.friendly' }, logo: LOGO(53), onlyTeams: BIG_NATIONS },

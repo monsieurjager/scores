@@ -49,6 +49,12 @@ export default async function (test) {
     assert.equal(a[0].body, 'Paris Saint-Germain 1 – 1 Marseille\nLigue 1');
   });
 
+  await t('coupe : fin de match aux tirs au but, séance indiquée', () => {
+    const r = detect({ s: 'in', h: 1, a: 1, ht: false, red: 0, ev: 0 }, base({ state: 'post', statusName: 'STATUS_FINAL_PEN', hs: 1, as: 1, shootout: [4, 5], compName: "Coupe d'Italie" }));
+    assert.equal(r.alerts[0].kind, 'fulltime');
+    assert.equal(r.alerts[0].body, "Paris Saint-Germain 1 – 1 Marseille (t.a.b. 4–5)\nCoupe d'Italie");
+  });
+
   await t('but annulé (VAR, score qui baisse) : aucune notification', () => {
     const { alerts } = detect({ s: 'in', h: 1, a: 0, ht: false, red: 0, ev: 1 }, base({ state: 'in', hs: 0 }));
     assert.equal(alerts.length, 0);
