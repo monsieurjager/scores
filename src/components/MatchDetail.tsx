@@ -1,3 +1,5 @@
+import { goalText, needsDarkText } from '../lib/goal';
+import { useGoal } from '../hooks/useGoal';
 import { useMemo, useState } from 'preact/hooks';
 import type { FormResult, Lineup, Match, MatchEvent, MatchSummary, StandingsTable } from '../types';
 import { averages, h2hRecord, rugbyBreakdown, streak } from '../lib/prematch';
@@ -331,6 +333,8 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
   const [tab, setTab] = useState<Tab>('resume');
   const followed = useFollowedMatches();
 
+  const goal = useGoal(m);
+
   if (!m || !comp) return null;
   const sport = comp.sport;
   const live = m.status === 'live';
@@ -378,7 +382,8 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
         </button>
       }
     >
-      <div class="mhero" style={{ '--c1': tint(m.home.color), '--c2': tint(m.away.color) }}>
+      <div class={`mhero${goal ? ` goal${needsDarkText(m[goal].color) ? ' on-light' : ''}` : ''}`} style={{ ...(goal ? { '--goal': tint(m[goal].color) } : {}), '--c1': tint(m.home.color), '--c2': tint(m.away.color) }}>
+        {goal && <span class="goal-light" aria-hidden="true" />}
         <div class="mhero-teams">
           <button class="mhero-team" onClick={() => openTeam('home')} aria-label={`Fiche de ${m.home.name}`}>
             <Crest team={m.home} size={66} />
@@ -419,8 +424,13 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
             <span>{m.away.name}</span>
           </button>
         </div>
-        {(hs.length > 0 || as.length > 0) && (
+        {(goal || hs.length > 0 || as.length > 0) && (
           <div class="mhero-scorers">
+          {goal && (
+            <strong class="goal-text" role="status">
+              {goalText(m, goal, sport)}
+            </strong>
+          )}
             <div class="home">
               {hs.map((t) => (
                 <span key={t}>{t}</span>

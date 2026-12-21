@@ -8,7 +8,7 @@ import { useMatches } from '../hooks/useMatches';
 import { useUpcoming } from '../hooks/useUpcoming';
 import { usePlayers } from '../lib/players';
 import { useStored } from '../hooks/useStored';
-import { isFavMatch, useFavorites } from '../lib/favorites';
+import { isFavMatch, lightOf, useFavorites } from '../lib/favorites';
 import { effectiveComp, foldedByDefault, matchesFilter, type SportFilter } from '../lib/filters';
 import { enabledCompetitions, useSettings } from '../lib/settings';
 import { useOnline } from '../hooks/useOnline';
@@ -64,6 +64,14 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
   const activeComp = effectiveComp(sport, comp, compOptions.map((o) => o.id));
   const filter = (m: Match) => matchesFilter(m, sport, activeComp);
   const visible: Match[] = useMemo(() => (state.status === 'ready' ? state.matches.filter(filter) : []), [state, sport, activeComp]);
+  // Lumière de stade : la page prend la couleur de mon équipe du jour (tous sports, quel que soit le filtre)
+  const light = state.status === 'ready' ? lightOf(state.matches, favKeys) : undefined;
+  useEffect(() => {
+    if (state.status !== 'ready') return; // pendant le chargement, on garde la lumière en place (pas de clignotement)
+    const root = document.documentElement;
+    root.toggleAttribute('data-light', !!light);
+    if (light) root.style.setProperty('--light', `#${light}`);
+  }, [light, state.status]);
   // Jour sans match : renvoi vers l'onglet « À venir » (les matchs des autres jours n'ont rien à faire ici).
   const emptyDay = state.status === 'ready' && visible.length === 0;
   // En direct : carrousel (mes équipes d'abord). Puis mes équipes, puis un bloc par compétition.

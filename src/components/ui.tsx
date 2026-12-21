@@ -8,6 +8,8 @@ import { IconBall, IconWarn } from './icons';
 import { openMatch } from '../lib/matchStore';
 import { initials } from '../lib/logos';
 import { scorers } from '../lib/scorers';
+import { goalText, needsDarkText } from '../lib/goal';
+import { useGoal } from '../hooks/useGoal';
 
 const openProps = (id: string) => ({
   role: 'button' as const,
@@ -285,6 +287,9 @@ export function CompGroup({ id, matches, onOpen }: { id: string; matches: Match[
 
 
 
+/** Le nom du buteur reste collé à sa première minute. */
+const tie = (t: string) => t.replace(/^\D+/, (name) => name.replace(/ /g, '\u00a0'));
+
 /** Chiffre du score : petite animation quand il change (pas à l'affichage). */
 export function ScoreDigit({ value, class: cls = '' }: { value: number | undefined; class?: string }) {
   const el = useRef<HTMLSpanElement>(null);
@@ -317,6 +322,8 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
   const as = started ? scorers(m.events ?? [], m.away.id, sport) : [];
   const lose = (side: 'home' | 'away') => lost(m, side);
   const p = progressOf(m, sport);
+  const goal = useGoal(m);
+  const goalClass = goal ? ` goal${needsDarkText(m[goal].color) ? ' on-light' : ''}` : '';
   // Grande carte pour le direct ; ligne compacte pour les matchs terminés ou à venir (plus de matchs à l'écran)
   const compact = !(big ?? live);
   const max = compact ? 10 : 13;
@@ -332,7 +339,8 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
   };
   const crest = compact ? 34 : 42;
   return (
-    <li class={`sc${live ? ' is-live' : ''}${compact ? ' compact' : ''}`} style={{ '--t1': hex(m.home.color, 'ff'), '--t2': hex(m.away.color, 'ff') }} aria-label={`${m.home.name} contre ${m.away.name}, détail du match`} {...openProps(m.id)}>
+    <li class={`sc${live ? ' is-live' : ''}${compact ? ' compact' : ''}${goalClass}`} style={{ ...(goal ? { '--goal': hex(m[goal].color, '') } : {}), '--t1': hex(m.home.color, 'ff'), '--t2': hex(m.away.color, 'ff') }} aria-label={`${m.home.name} contre ${m.away.name}, détail du match`} {...openProps(m.id)}>
+      {goal && <span class="goal-light" aria-hidden="true" />}
       {withComp && (
         <div class="sc-top">
           <CompLogo id={m.competitionId} size={14} />
@@ -344,7 +352,7 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
           <Crest team={m.home} size={crest} />
           <span class={fit(label(m.home))}>{label(m.home)}</span>
         </div>
-        <ScoreDigit class={`sc-score tnum${lose('home') ? ' lose' : ''}`} value={started ? s![0] : undefined} />
+        <ScoreDigit class={`sc-score tnum${lose('home') ? ' lose' : ''}${goal === 'home' ? ' scored' : ''}`} value={started ? s![0] : undefined} />
         <div class="sc-mid">
           {live ? (
             <span class="sc-live tnum">{clockLabel(m)}</span>
@@ -362,16 +370,21 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
             </>
           )}
         </div>
-        <ScoreDigit class={`sc-score tnum${lose('away') ? ' lose' : ''}`} value={started ? s![1] : undefined} />
+        <ScoreDigit class={`sc-score tnum${lose('away') ? ' lose' : ''}${goal === 'away' ? ' scored' : ''}`} value={started ? s![1] : undefined} />
         <div class={`sc-team${lose('away') ? ' lose' : ''}`}>
           <Crest team={m.away} size={crest} />
           <span class={fit(label(m.away))}>{label(m.away)}</span>
         </div>
       </div>
-      {!compact && (hs.length > 0 || as.length > 0) && (
+      {!compact && (goal || hs.length > 0 || as.length > 0) && (
         <div class="sc-scorers">
-          <p>{hs.join(' · ')}</p>
-          <p>{as.join(' · ')}</p>
+          {goal && (
+            <strong class="goal-text" role="status">
+              {goalText(m, goal, sport)}
+            </strong>
+          )}
+          <p>{hs.map(tie).join(' · ')}</p>
+          <p>{as.map(tie).join(' · ')}</p>
         </div>
       )}
       {live && (

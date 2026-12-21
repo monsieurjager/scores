@@ -89,3 +89,19 @@ export function isFavMatch(m: Match, keys: Set<string>): boolean {
   const has = (id: string) => keys.has(favKey(c.sport, id)) || pk.has(favKey(c.sport, id));
   return has(m.home.id) || has(m.away.id);
 }
+
+/**
+ * « Lumière de stade » : couleur de mon équipe qui joue ce jour-là.
+ * En direct d'abord, puis la prochaine à jouer, sinon la dernière à avoir joué. Aucune : app neutre.
+ */
+export function lightOf(matches: Match[], keys: Set<string>): string | undefined {
+  const rank = (m: Match) => (m.status === 'live' ? 0 : m.status === 'scheduled' ? 1 : 2);
+  const mine = matches
+    .flatMap((m) => {
+      const sport = competitionById(m.competitionId)?.sport;
+      const team = !sport || m.status === 'postponed' ? undefined : [m.home, m.away].find((t) => keys.has(favKey(sport, t.id)) && t.color);
+      return team ? [{ m, color: team.color! }] : [];
+    })
+    .sort((a, b) => rank(a.m) - rank(b.m) || (rank(a.m) === 2 ? b.m.kickoff.localeCompare(a.m.kickoff) : a.m.kickoff.localeCompare(b.m.kickoff)));
+  return mine[0]?.color;
+}
