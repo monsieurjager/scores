@@ -905,3 +905,52 @@ button.detail-team:active { transform: scale(.96); }
 .ig-value { font-size: 15px; color: var(--sub); }
 .ig-select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: var(--sub); font: inherit; font-size: 16px; text-align: right; text-align-last: right; padding: 8px 0; max-width: 170px; }
 .ig-select { padding-right: 20px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='16' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6l4-4 4 4M2 10l4 4 4-4'/%3E%3C/svg%3E") right center no-repeat; }
+
+/* ================================================================ Style v2 (aperçu) */
+:root[data-style='v2'][data-da][data-theme] { --bg: #08090b; --glass: #15171b; --sub: #969aa5; --edge: rgba(255, 255, 255, .07); --live: #ff5a4f; --hair: rgba(255, 255, 255, .065); }
+[data-style='v2'] .sc-group, [data-style='v2'] .fold-head .sc-group { font-size: 16px; font-weight: 650; }
+[data-style='v2'][data-da] .section-title { font-size: 16px; font-weight: 650; }
+[data-style='v2'] .section { margin-top: 26px; }
+/* dates et onglets : sélection plus douce */
+[data-style='v2'][data-da] .day[aria-pressed='true'] { background: rgba(255, 255, 255, .13); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); }
+[data-style='v2'][data-da] .day[aria-pressed='true'] small { color: #fff; opacity: .75; }
+[data-style='v2'] .day b { font-weight: 600; }
+[data-style='v2'] .day small { font-weight: 600; font-size: 10.5px; }
+[data-style='v2'][data-da] .segmented { background: rgba(255, 255, 255, .06); border-radius: 12px; }
+[data-style='v2'][data-da] .segmented-thumb { background: rgba(255, 255, 255, .15); border-radius: 10px; }
+[data-style='v2'] .tab[aria-current='page'] { background: rgba(255, 255, 255, .14); color: #fff; }
+[data-style='v2'] .tab[aria-current='page'] * { color: #fff; }
+/* un seul bloc par compétition */
+[data-style='v2'] .fold .live-list { gap: 0; border-radius: 22px; overflow: hidden; background: linear-gradient(180deg, #191b20, #131519); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .055); }
+[data-style='v2'] .fold .sc.compact { border-radius: 0; background: none; padding: 11px 16px; }
+[data-style='v2'] .fold .sc.compact + .sc.compact::before { content: ''; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--hair); }
+[data-style='v2'] .sc.compact .sc-team { font-weight: 550; }
+[data-style='v2'] .sc.compact .sc-score { font-size: 22px; font-weight: 650; }
+[data-style='v2'] .sc.compact .sc-status { font-size: 11px; font-weight: 550; opacity: .8; }
+[data-style='v2'] .fold.folded .fold-head { background: linear-gradient(180deg, #191b20, #131519); border-radius: 20px; padding: 11px 14px 11px 16px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .055); }
+[data-style='v2'] .sc.compact .sc-team.lose .crest { opacity: .55; }
+/* direct et mes équipes : grande carte, lumière aux couleurs des clubs */
+[data-style='v2'] .sc:not(.compact) { padding: 16px 16px 18px; border-radius: 26px; background:
+  radial-gradient(90% 130% at 0% 30%, color-mix(in srgb, var(--t1) 38%, transparent), transparent 62%),
+  radial-gradient(90% 130% at 100% 30%, color-mix(in srgb, var(--t2) 38%, transparent), transparent 62%), #15171b;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 1px 0 rgba(255, 255, 255, .09); }
+[data-style='v2'] .sc:not(.compact) .sc-top { justify-content: center; margin-bottom: 10px; color: rgba(255, 255, 255, .7); }
+[data-style='v2'] .sc:not(.compact) .crest { width: 54px; height: 54px; }
+[data-style='v2'] .sc:not(.compact) .sc-team { gap: 8px; font-size: 14px; font-weight: 600; }
+[data-style='v2'] .sc:not(.compact) .sc-team.lose span { color: rgba(255, 255, 255, .62); }
+[data-style='v2'] .sc:not(.compact) .sc-score { font-size: 46px; font-weight: 650; }
+[data-style='v2'] .sc:not(.compact) .sc-score.lose { color: rgba(255, 255, 255, .5); }
+[data-style='v2'] .sc:not(.compact) .sc-time { font-size: 22px; font-weight: 650; }
+[data-style='v2'] .sc:not(.compact) .sc-date { font-size: 12px; color: rgba(255, 255, 255, .7); }
+[data-style='v2'] .sc:not(.compact) .sc-scorers { color: rgba(255, 255, 255, .72); font-size: 12px; margin-top: 12px; }
+[data-style='v2'] .sc-live { background: none; padding: 0; color: var(--live); font-size: 15px; font-weight: 700; }
+[data-style='v2'] .sc-bar { left: 50%; right: auto; bottom: 10px; width: 56px; margin-left: -28px; border-radius: 2px; overflow: hidden; }
+/* fiche de match */
+[data-style='v2'] .mhero { background: radial-gradient(80% 75% at 0% 25%, color-mix(in srgb, var(--c1) 62%, transparent), transparent 75%), radial-gradient(80% 75% at 100% 25%, color-mix(in srgb, var(--c2) 62%, transparent), transparent 75%), var(--bg); }
+[data-style='v2'] .mhero-score { font-weight: 650; }
+[data-style='v2'] .mhero-live { background: none !important; color: #fff !important; }
+[data-style='v2'] .mhero-live .live-dot { background: var(--live) !important; }
+[data-style='v2'] .mtabs button[aria-selected='true'], [data-style='v2'] .mhero .mtabs button[aria-selected='true'] { background: rgba(255, 255, 255, .16); color: #fff; }
+[data-style='v2'] .sc:not(.compact) .sc-scorers p { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; text-wrap: balance; line-height: 1.4; }
+[data-style='v2'] .sc.is-live:not(.compact) { padding-bottom: 24px; }
+[data-style='v2'] .tabbar { background: rgba(28, 30, 36, .86); }

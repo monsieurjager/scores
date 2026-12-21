@@ -64,8 +64,11 @@ const toTeam = (t: EspnTeam, national: boolean, sport: 'football' | 'rugby' = 'f
     if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return true;
     return Math.max(...[0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16))) < 48;
   };
-  const color = dark(t.color) ? (dark(t.alternateColor) ? undefined : t.alternateColor) : t.color;
   const logo = fixLogo(sport, String(t.id), t.logo ?? t.logos?.[0]?.href, national);
+  // Blanc ou gris clair (OM, Real) : aucune teinte, l'autre couleur dit mieux le club. Sans logo : ESPN met un rouge par défaut.
+  const pale = (hex?: string) => !!hex && Math.min(...[0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16))) > 190;
+  const usable = [t.color, t.alternateColor].filter((c) => !dark(c));
+  const color = logo ? usable.find((c) => !pale(c)) ?? usable[0] : undefined;
   // Abréviation ESPN fausse quand le logo l'est (Perpignan « USA ») : initiales du nom à la place
   const short = logo || national ? t.abbreviation ?? long.slice(0, 3).toUpperCase() : initials(long);
   const mid = national ? undefined : clubShort(sport, String(t.id)) ?? (t.shortDisplayName && t.shortDisplayName.length < long.length ? t.shortDisplayName : undefined);

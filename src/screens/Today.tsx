@@ -166,13 +166,13 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
           )}
           {nextMatch && (
             <Section title="Prochain match">
-              <ScoreCard m={nextMatch} withDate />
+              <ScoreCard m={nextMatch} withDate big={document.documentElement.dataset.style === 'v2' || undefined} />
             </Section>
           )}
           {favMatches.length > 0 && (
             <Section title="Mes équipes">
               {favMatches.map((m) => (
-                <ScoreCard key={m.id} m={m} withDate={false} />
+                <ScoreCard key={m.id} m={m} withDate={false} big={document.documentElement.dataset.style === 'v2' || undefined} />
               ))}
             </Section>
           )}
