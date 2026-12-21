@@ -80,7 +80,7 @@ applyTheme();
 // Style Apple Sports (sombre)
 document.documentElement.setAttribute('data-da', 'apple');
 document.documentElement.setAttribute('data-theme', 'dark');
-if (new URLSearchParams(location.search).get('style') === 'v2') document.documentElement.setAttribute('data-style', 'v2');
+document.documentElement.setAttribute('data-style', 'v2');
 installViewportFix();
 registerServiceWorker();
 // Alertes : resynchroniser les équipes suivies quand les favoris changent

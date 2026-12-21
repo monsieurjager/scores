@@ -70,6 +70,8 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
   const isLive = (m: Match) => m.status === 'live';
   const liveAll = visible.filter(isLive).sort((a, b) => Number(isFavMatch(b, favKeys)) - Number(isFavMatch(a, favKeys)));
   const favMatches = visible.filter((m) => !isLive(m) && isFavMatch(m, favKeys)).sort((a, b) => a.kickoff.localeCompare(b.kickoff));
+  // Au-delà de deux matchs, une seule grande carte : le prochain à jouer, sinon le dernier terminé
+  const lead = favMatches.find((m) => m.status === 'scheduled') ?? favMatches[favMatches.length - 1];
   const groups = COMPETITIONS.map((c) => ({ id: c.id, matches: visible.filter((m) => !isLive(m) && !isFavMatch(m, favKeys) && m.competitionId === c.id).sort((a, b) => a.kickoff.localeCompare(b.kickoff)) })).filter((g) => g.matches.length > 0);
   // Compétitions repliées ou dépliées à la main (choix gardé par compétition)
   const [folds, setFolds] = useStored<Record<string, boolean>>('folds.v1', {});
@@ -166,13 +168,13 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
           )}
           {nextMatch && (
             <Section title="Prochain match">
-              <ScoreCard m={nextMatch} withDate big={document.documentElement.dataset.style === 'v2' || undefined} />
+              <ScoreCard m={nextMatch} withDate big />
             </Section>
           )}
           {favMatches.length > 0 && (
             <Section title="Mes équipes">
               {favMatches.map((m) => (
-                <ScoreCard key={m.id} m={m} withDate={false} big={document.documentElement.dataset.style === 'v2' || undefined} />
+                <ScoreCard key={m.id} m={m} withDate={false} big={favMatches.length <= 2 || m === lead} />
               ))}
             </Section>
           )}

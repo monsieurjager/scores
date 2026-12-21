@@ -28,3 +28,15 @@ const CLUBS: Record<string, [string, string?]> = {
 
 export const clubName = (sport: SportId, id: string, fallback: string) => CLUBS[`${sport}:${id}`]?.[0] ?? fallback;
 export const clubShort = (sport: SportId, id: string) => CLUBS[`${sport}:${id}`]?.[1];
+
+/** Couleurs mal renseignées par ESPN (noir, blanc ou bleu passe-partout). */
+const COLORS: Record<string, string> = {
+  'football:160': '1B3F8B',
+  'football:176': '2FAEE0',
+  'rugby:25922': 'C8102E',
+  'rugby:289546': 'C8102E',
+  'rugby:25916': '1C63B8',
+  'rugby:143737': '7A1F3D',
+  'rugby:126831': '7A1F3D',
+};
+export const clubColor = (sport: SportId, id: string) => COLORS[`${sport}:${id}`];

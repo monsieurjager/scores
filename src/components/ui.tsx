@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Match, Team } from '../types';
 import { competitionById } from '../config/competitions';
 import { formatShortDate, formatTime } from '../lib/date';
@@ -285,6 +285,23 @@ export function CompGroup({ id, matches, onOpen }: { id: string; matches: Match[
 
 
 
+/** Chiffre du score : petite animation quand il change (pas à l'affichage). */
+export function ScoreDigit({ value, class: cls = '' }: { value: number | undefined; class?: string }) {
+  const el = useRef<HTMLSpanElement>(null);
+  const prev = useRef(value);
+  useEffect(() => {
+    const changed = prev.current != null && value != null && prev.current !== value;
+    prev.current = value;
+    if (!changed || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.current?.animate?.([{ transform: 'translateY(45%)', opacity: 0 }, { transform: 'translateY(-6%)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }, [value]);
+  return (
+    <span ref={el} class={cls}>
+      {value ?? ''}
+    </span>
+  );
+}
+
 /**
  * Carte de match « à la Apple Sports » : horizontale et compacte.
  * Écussons sur les bords, scores en grand près du centre, statut au milieu, buteurs en petit dessous.
@@ -302,7 +319,7 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
   const p = progressOf(m, sport);
   // Grande carte pour le direct ; ligne compacte pour les matchs terminés ou à venir (plus de matchs à l'écran)
   const compact = !(big ?? live);
-  const max = compact ? 10 : 15;
+  const max = compact ? 10 : 13;
   const label = (t: Team) => {
     const n = t.name.length <= max ? t.name : t.mid && t.mid.length < t.name.length ? t.mid : t.name;
     // Carte compacte : « Le Havre AC » → « Le Havre » (suffixes de club inutiles)
@@ -327,7 +344,7 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
           <Crest team={m.home} size={crest} />
           <span class={fit(label(m.home))}>{label(m.home)}</span>
         </div>
-        <span class={`sc-score tnum${lose('home') ? ' lose' : ''}`}>{started ? s![0] : ''}</span>
+        <ScoreDigit class={`sc-score tnum${lose('home') ? ' lose' : ''}`} value={started ? s![0] : undefined} />
         <div class="sc-mid">
           {live ? (
             <span class="sc-live tnum">{clockLabel(m)}</span>
@@ -345,7 +362,7 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
             </>
           )}
         </div>
-        <span class={`sc-score tnum${lose('away') ? ' lose' : ''}`}>{started ? s![1] : ''}</span>
+        <ScoreDigit class={`sc-score tnum${lose('away') ? ' lose' : ''}`} value={started ? s![1] : undefined} />
         <div class={`sc-team${lose('away') ? ' lose' : ''}`}>
           <Crest team={m.away} size={crest} />
           <span class={fit(label(m.away))}>{label(m.away)}</span>
