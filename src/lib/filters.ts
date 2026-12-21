@@ -35,3 +35,7 @@ export function matchesFilter(m: Match, sport: SportFilter, comp: string): boole
   if (comp === 'selections') return isNational(c);
   return comp === 'all' || c.id === comp;
 }
+
+const SECONDARY = new Set(['sa', 'bl', 'c3', 'c4', 'rchc']);
+/** Journée chargée (plus de 12 matchs) : les compétitions secondaires sont repliées, sauf choix contraire mémorisé. */
+export const foldedByDefault = (compId: string, dayTotal: number) => dayTotal > 12 && (SECONDARY.has(compId) || !!COMPETITIONS.find((c) => c.id === compId)?.cup);

@@ -44,8 +44,14 @@ async function post(path: string, body: unknown) {
 }
 
 const prefsOf = (a: AlertSettings) => ({ goals: a.goals, kickoff: a.kickoff, halftime: a.halftime, fulltime: a.fulltime, red: a.red, lineups: a.lineups, recap: a.recap, live: a.live });
+/** Niveaux d'alerte particuliers : « l:football:83=final » (joints aux équipes : l'app iPhone les transmet telles quelles). */
+const levels = () =>
+  getFavorites()
+    .map((f) => [f.key, getSettings().alerts.teams[f.key] ?? 'all'])
+    .filter(([, l]) => l !== 'all')
+    .map(([k, l]) => `l:${k}=${l}`);
 /** Équipes favorites (« football:160 ») et joueurs suivis (« p:football:231388@football:160 » : joueur @ son équipe). */
-const teams = () => [...getFavorites().map((f) => f.key), ...getPlayers().map((p) => `p:${p.key}@${p.sport}:${p.team.id}`), ...followedMatchIds().map((id) => `m:${id}`)];
+const teams = () => [...getFavorites().map((f) => f.key), ...getPlayers().map((p) => `p:${p.key}@${p.sport}:${p.team.id}`), ...followedMatchIds().map((id) => `m:${id}`), ...levels()];
 
 async function subscription(): Promise<PushSubscription | null> {
   const reg = await navigator.serviceWorker.ready;

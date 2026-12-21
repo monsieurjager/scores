@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { detect, lineupsAlert, snapToStored } from '../src/detect.ts';
-import { matchIdsOf, recapFor, teamKeysOf } from '../src/recap.ts';
+import { levelsOf, levelWants, matchIdsOf, recapFor, teamKeysOf } from '../src/recap.ts';
 
 const base = (o = {}) => ({
   id: 'l1-1', sport: 'football', compName: 'Ligue 1', state: 'pre', statusName: 'STATUS_SCHEDULED', clock: "0'",
@@ -165,6 +165,19 @@ export default async function (test) {
     assert.deepEqual([...teamKeysOf(entries)], ['football:160', 'football:6851']);
     assert.deepEqual([...matchIdsOf(entries)], ['q-cdm-740123']);
     assert.equal(recapFor(['m:l1-1'], [{ kickoff: 0, sport: 'football', comp: 'Ligue 1', home: { id: '1', name: 'A' }, away: { id: '2', name: 'B' } }]), null);
+  });
+
+  await t('niveaux par équipe : passent avant les préférences générales', () => {
+    const entries = ['football:176', 'football:83', 'football:160', 'l:football:83=final', 'l:football:160=none', 'p:football:1@football:160'];
+    const lv = levelsOf(entries);
+    assert.equal(levelWants(lv.get('football:83'), 'score', true), false);
+    assert.equal(levelWants(lv.get('football:83'), 'fulltime', false), true);
+    assert.equal(levelWants(lv.get('football:176'), 'red', false), false);
+    assert.equal(levelWants('goals', 'score', true), true);
+    assert.equal(levelWants('goals', 'lineups', true), false);
+    assert.equal(levelWants('none', 'fulltime', true), false);
+    assert.deepEqual([...teamKeysOf(entries.slice(0, 5))], ['football:176', 'football:83']);
+    assert.ok(teamKeysOf(entries).has('football:160')); // joueur suivi : son équipe reste surveillée
   });
 
   return failed;

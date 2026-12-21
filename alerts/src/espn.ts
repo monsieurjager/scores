@@ -1,6 +1,7 @@
 // Lecture des tableaux de scores ESPN, côté service d'alertes (même source et mêmes filtres que l'app).
 import type { Competition } from '../../src/types';
 import { frenchName } from '../../src/config/teamNames.ts';
+import { clubName } from '../../src/config/clubNames.ts';
 import type { MatchSnap, ScoringEvent } from './detect.ts';
 
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports';
@@ -26,7 +27,7 @@ function parse(e: EspnEvent, comp: Competition): Parsed | null {
   if (comp.onlyTeamIds && !comp.onlyTeamIds.includes(String(h.team.id)) && !comp.onlyTeamIds.includes(String(a.team.id))) return null;
   const nm = (t: EspnTeam) => {
     const base = t.displayName.length > 20 && t.shortDisplayName ? t.shortDisplayName : t.displayName;
-    return comp.onlyTeams ? frenchName(base) : base;
+    return comp.onlyTeams ? frenchName(base) : clubName(comp.sport, String(t.id), base);
   };
   const scoring: ScoringEvent[] = [];
   const reds: MatchSnap['reds'] = [];

@@ -13,6 +13,9 @@ export interface Settings {
   themeV?: number;
 }
 
+/** Niveau d'alerte d'une équipe : selon les réglages généraux, buts et score final, score final, rien. */
+export type AlertLevel = 'all' | 'goals' | 'final' | 'none';
+
 export interface AlertSettings {
   enabled: boolean;
   goals: boolean;
@@ -25,9 +28,11 @@ export interface AlertSettings {
   recap: boolean;
   /** App iPhone : Activité en direct sur l'écran verrouillé et la Dynamic Island */
   live: boolean;
+  /** Niveau propre à une équipe (« football:83 ») ; absent : « all » */
+  teams: Record<string, AlertLevel>;
 }
 
-const DEFAULTS: Settings = { theme: 'dark', refreshSec: 5, hiddenComps: [], alerts: { enabled: false, goals: true, kickoff: true, halftime: true, fulltime: true, red: false, lineups: true, recap: true, live: true } };
+const DEFAULTS: Settings = { theme: 'dark', refreshSec: 5, hiddenComps: [], alerts: { enabled: false, goals: true, kickoff: true, halftime: true, fulltime: true, red: false, lineups: true, recap: true, live: true, teams: {} } };
 const KEY = 'settings.v1';
 
 const read = (): Settings => {

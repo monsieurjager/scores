@@ -10,9 +10,24 @@ export interface RecapMatch {
 
 const hhmm = (t: number) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(new Date(t)).replace(':', ' h ').replace(' h 00', ' h');
 
-/** Clés d'équipes d'un abonné : équipes favorites + équipes des joueurs suivis (« p:football:1@football:160 »). */
+export type Level = 'goals' | 'final' | 'none';
+
+/** Niveaux d'alerte propres à une équipe (« l:football:83=final »). Absent : préférences générales. */
+export function levelsOf(entries: string[]): Map<string, Level> {
+  return new Map(entries.filter((e) => e.startsWith('l:')).map((e) => e.slice(2).split('=') as [string, Level]));
+}
+
+/** Cette équipe favorite veut-elle ce type d'alerte ? Un niveau choisi pour l'équipe passe avant les préférences générales. */
+export function levelWants(level: Level | undefined, kind: string, general: boolean): boolean {
+  if (!level) return general;
+  if (level === 'goals') return kind === 'score' || kind === 'fulltime';
+  return level === 'final' && kind === 'fulltime';
+}
+
+/** Clés d'équipes d'un abonné : équipes favorites (sauf « aucune alerte ») + équipes des joueurs suivis (« p:football:1@football:160 »). */
 export function teamKeysOf(entries: string[]): Set<string> {
-  return new Set(entries.filter((e) => !e.startsWith('m:')).map((e) => (e.startsWith('p:') ? e.split('@')[1] : e)).filter(Boolean));
+  const levels = levelsOf(entries);
+  return new Set(entries.filter((e) => !/^[ml]:/.test(e) && levels.get(e) !== 'none').map((e) => (e.startsWith('p:') ? e.split('@')[1] : e)).filter(Boolean));
 }
 
 /** Matchs suivis à l'unité (« m:l1-740123 ») : seuls leurs buts sont notifiés, sans son. */

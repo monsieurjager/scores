@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { competitionById } from '../config/competitions';
-import { normalize, type EspnEvent } from './espn';
+import { normalize, monthsAhead, worthShowing, type EspnEvent } from './espn';
 
 const event = (o: { state?: 'pre' | 'in' | 'post'; name?: string; clock?: string; home?: [string, string, string]; away?: [string, string, string]; hs?: string; as?: string; details?: unknown[] } = {}): EspnEvent => ({
   id: '42',
@@ -152,5 +152,31 @@ describe('coupes nationales : prolongation et tirs au but', () => {
     (e.competitions[0] as { details?: unknown[] }).details = [mk(false, "30'"), mk(true, "92'"), mk(true, "93'")];
     const m = normalize(e, cup)!;
     expect((m.events ?? []).filter((x) => x.kind !== 'yellow' && x.kind !== 'red')).toHaveLength(1);
+  });
+});
+
+describe('petits matchs de coupe et mois à lire', () => {
+  const cdf = competitionById('cdf')!;
+  const tie = (home: [string, string, string], away: [string, string, string], slug: string) => {
+    const e = event({ state: 'pre', name: 'STATUS_SCHEDULED', home, away });
+    return normalize({ ...e, season: { year: 2026, slug } }, cdf)!;
+  };
+  const none = new Set<string>();
+  it('gardé avec un club de première division, écarté sinon', () => {
+    expect(worthShowing(cdf, tie(['999001', 'Castanet', 'CAS'], ['176', 'Marseille', 'OM'], 'round-of-64'), none)).toBe(true);
+    expect(worthShowing(cdf, tie(['999001', 'Castanet', 'CAS'], ['999002', 'Bressuire', 'BRE'], 'round-of-64'), none)).toBe(false);
+  });
+  it('gardé pour une équipe favorite, et à partir des quarts', () => {
+    const m = tie(['999001', 'Castanet', 'CAS'], ['999002', 'Bressuire', 'BRE'], 'round-of-64');
+    expect(worthShowing(cdf, m, new Set(['football:999002']))).toBe(true);
+    expect(worthShowing(cdf, tie(['999001', 'Castanet', 'CAS'], ['999002', 'Bressuire', 'BRE'], 'quarterfinals'), none)).toBe(true);
+  });
+  it('mois : le suivant dès le 10, passage à l’année suivante', () => {
+    expect(monthsAhead('2026-11-05')).toEqual(['202611']);
+    expect(monthsAhead('2026-12-21')).toEqual(['202612', '202701']);
+  });
+  it('noms de clubs : Barça, nom court, adversaire à déterminer', () => {
+    const m = tie(['83', 'Barcelona', 'BAR'], ['0', 'Quarterfinal 1 Winner', 'QF1'], 'semifinals');
+    expect([m.home.name, m.away.name]).toEqual(['Barça', 'À déterminer']);
   });
 });

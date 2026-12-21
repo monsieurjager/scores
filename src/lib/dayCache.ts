@@ -8,7 +8,7 @@ const DAYS_KEY = 'matches-cache.v1';
 const UPCOMING_KEY = 'upcoming-cache.v1';
 const MAX_DAYS = 8;
 
-type Entry = { at: number; matches: Match[] };
+type Entry = { at: number; matches: Match[]; sig?: string };
 
 const load = <T,>(key: string, fallback: T): T => {
   try {
@@ -43,4 +43,10 @@ export function cachedUpcoming(): Match[] | null {
   return e && Date.now() - e.at < 12 * 3_600_000 ? e.matches.filter((m) => new Date(m.kickoff).getTime() > Date.now()) : null;
 }
 
-export const storeUpcoming = (matches: Match[]) => store(UPCOMING_KEY, { at: Date.now(), matches });
+/** Liste récente (moins de 3 h) et lue avec les mêmes compétitions suivies : inutile de la redemander. */
+export function upcomingFresh(sig: string): boolean {
+  const e = load<Entry | null>(UPCOMING_KEY, null);
+  return !!e && e.sig === sig && Date.now() - e.at < 3 * 3_600_000;
+}
+
+export const storeUpcoming = (matches: Match[], sig: string) => store(UPCOMING_KEY, { at: Date.now(), matches, sig });

@@ -33,5 +33,14 @@ const top14 = await (await fetch(`${BASE}/rugby/270559/teams`)).json();
 const frenchClubs = (top14.sports?.[0]?.leagues?.[0]?.teams ?? []).map(({ team }) => String(team.id));
 writeFileSync(new URL('../src/data/frenchRugbyClubs.json', import.meta.url), JSON.stringify(frenchClubs) + '\n');
 console.log(`${frenchClubs.length} clubs du Top 14 écrits.`);
+// Clubs de première division (5 grands championnats) : tri des petits matchs de coupe.
+const top = [];
+for (const l of ['fra.1', 'eng.1', 'esp.1', 'ita.1', 'ger.1']) {
+  const j = await (await fetch(`${BASE}/soccer/${l}/teams`)).json();
+  top.push(...(j.sports?.[0]?.leagues?.[0]?.teams ?? []).map(({ team }) => String(team.id)));
+}
+if (top.length < 90) throw new Error(`Première division incomplète : ${top.length} clubs`);
+writeFileSync(new URL('../src/data/topClubs.json', import.meta.url), JSON.stringify(top) + '\n');
+console.log(`${top.length} clubs de première division écrits.`);
 writeFileSync(new URL('../src/data/teams.json', import.meta.url), JSON.stringify(list, null, 0) + '\n');
 console.log(`${list.length} équipes écrites.`);

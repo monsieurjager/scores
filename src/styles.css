@@ -880,3 +880,28 @@ button.detail-team:active { transform: scale(.96); }
 /* Tirs au but / prolongation sous « Fin » */
 .sc.compact .sc-main { grid-template-columns: minmax(0, 1fr) auto minmax(34px, auto) auto minmax(0, 1fr); }
 .sc-mid .sc-date { white-space: nowrap; }
+
+/* ---------------------------------------------------------------- Compétitions repliables, noms longs, coupes */
+.fold-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.fold-head .sc-group { margin: 0 0 0 2px; min-width: 0; min-height: 32px; text-align: left; }
+.fold-head .sc-group > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-btn { flex: none; display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 4px 0 12px; font-size: 13px; font-weight: 600; color: var(--sub); }
+.fold-btn svg { transition: transform .2s; transform: rotate(180deg); }
+.fold.folded .fold-btn svg { transform: none; }
+.fold.folded { margin-top: 0; }
+.fold.folded .fold-head { margin: 0; padding: 10px 12px 10px 14px; border-radius: 18px; background: var(--glass); }
+.fold.folded .sc-group { flex: 1; margin: 0; font-size: 16px; }
+.section:not(.folded) + .fold.folded { margin-top: 28px; }
+.fold.folded + .fold.folded { margin-top: 10px; }
+.sc.compact .sc-team > span:not(.crest) { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.12; }
+.sc.compact .sc-team > span.n-md { font-size: 12.5px; }
+.sc.compact .sc-team > span.n-sm { font-size: 11px; }
+.mrow-st small { display: block; font-size: 11px; font-weight: 600; opacity: .8; }
+.bracket.cup .bracket-ties { justify-content: flex-start; }
+.tie.mine { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fg) 55%, transparent); }
+.ig-acc { width: 100%; text-align: left; color: var(--fg); }
+.ig-acc svg:last-child { flex: none; color: var(--sub); transition: transform .2s; }
+.ig-acc.open svg:last-child { transform: rotate(180deg); }
+.ig-value { font-size: 15px; color: var(--sub); }
+.ig-select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: var(--sub); font: inherit; font-size: 16px; text-align: right; text-align-last: right; padding: 8px 0; max-width: 170px; }
+.ig-select { padding-right: 20px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='16' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6l4-4 4 4M2 10l4 4 4-4'/%3E%3C/svg%3E") right center no-repeat; }

@@ -36,7 +36,7 @@ function TeamPicker({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('');
   const list = useMemo(() => {
     const n = norm(q.trim());
-    return (teams ?? []).filter((e) => !n || norm(e.team.name).includes(n));
+    return (teams ?? []).filter((e) => !n || norm(`${e.team.name} ${e.alias ?? ''}`).includes(n));
   }, [teams, q]);
 
   return (

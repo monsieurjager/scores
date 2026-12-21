@@ -31,9 +31,10 @@ export function Upcoming() {
     matchesFilter(m, sport, 'all') &&
     dayKeyOf(m.kickoff) > today && // les matchs du jour sont sur l'écran Scores
     (kind === 'all' || (kind === 'mine' ? isFavMatch(m, favKeys) : kind === 'france' ? isFranceMatch(m) : isOtherNation(m) || isFranceMatch(m)));
-  const list = (all ?? []).filter(keep).sort((a, b) => a.kickoff.localeCompare(b.kickoff)).slice(0, 60);
+  const list = (all ?? []).filter(keep).sort((a, b) => a.kickoff.localeCompare(b.kickoff));
+  const [shown, setShown] = useState(50);
   const days = new Map<string, Match[]>();
-  for (const m of list) {
+  for (const m of list.slice(0, shown)) {
     const k = dayKeyOf(m.kickoff);
     days.set(k, [...(days.get(k) ?? []), m]);
   }
@@ -77,6 +78,11 @@ export function Upcoming() {
             </section>
           );
         })}
+        {list.length > shown && (
+          <button class="tl-more solo" onClick={() => setShown(shown + 50)}>
+            Afficher la suite
+          </button>
+        )}
       </main>
     </>
   );

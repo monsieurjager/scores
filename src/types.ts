@@ -169,6 +169,8 @@ export interface Match {
   shootout?: { home: number; away: number };
   /** Coupes : match décidé en prolongation. */
   extraTime?: boolean;
+  /** Coupes : tour (identifiant ESPN, « round-of-32 »…). */
+  round?: string;
   home: Team;
   away: Team;
   homeScore?: number;
@@ -188,11 +190,17 @@ export interface Competition {
   onlyTeams?: string[];
   /** Coupe nationale (Coupe de France, FA Cup…) : groupée à part dans les réglages. */
   cup?: boolean;
+  /** Trophée court (supercoupe, Mondial des clubs) : pas de saison à parcourir. */
+  oneOff?: boolean;
+  /** Avant les quarts : seulement les matchs avec un club de première division (ou un favori). */
+  topOnly?: boolean;
   /** Clubs : ne garder que les matchs impliquant ces équipes (identifiants ESPN). */
   onlyTeamIds?: string[];
 }
 
 export interface TeamEntry {
+  /** Nom d'origine chez ESPN, pour la recherche (« Barcelona » → Barça). */
+  alias?: string;
   sport: SportId;
   team: Team;
 }

@@ -1,8 +1,10 @@
-import type { Bracket, BracketTie } from '../types';
+import { useEffect, useRef } from 'preact/hooks';
+import type { Bracket, BracketTie, SportId } from '../types';
+import { favKey, useFavorites } from '../lib/favorites';
 import { openMatch } from '../lib/matchStore';
 import { Crest } from './ui';
 
-function Tie({ t }: { t: BracketTie }) {
+function Tie({ t, mine }: { t: BracketTie; mine: boolean }) {
   const legs = t.legs.filter((m) => m.homeScore != null && m.awayScore != null);
   const target = t.legs[t.legs.length - 1];
   const side = (s: 'home' | 'away') => {
@@ -18,7 +20,7 @@ function Tie({ t }: { t: BracketTie }) {
     );
   };
   return (
-    <button class="tie" onClick={() => target && openMatch(target.id)} aria-label={`${t.home.name} contre ${t.away.name}`}>
+    <button class={`tie${mine ? ' mine' : ''}`} onClick={() => target && openMatch(target.id)} aria-label={`${t.home.name} contre ${t.away.name}`}>
       {side('home')}
       {side('away')}
       {(legs.length > 1 || t.note || t.legs.some((m) => m.status === 'live')) && (
@@ -34,20 +36,31 @@ function Tie({ t }: { t: BracketTie }) {
 }
 
 /** Tableau de la phase finale : un tour par colonne, qui défile horizontalement. */
-export function BracketView({ b }: { b: Bracket }) {
+export function BracketView({ b, sport, cup = false }: { b: Bracket; sport: SportId; cup?: boolean }) {
+  const { keys } = useFavorites();
+  const mine = (t: BracketTie) => keys.has(favKey(sport, t.home.id)) || keys.has(favKey(sport, t.away.id));
+  // Ouverture sur le tour en cours : le premier qui n'est pas terminé (sinon la finale)
+  const box = useRef<HTMLDivElement>(null);
+  const open = b.rounds.findIndex((r) => r.ties.some((t) => t.legs.some((m) => m.status !== 'finished')));
+  const at = open < 0 ? b.rounds.length - 1 : open;
+  useEffect(() => {
+    const el = box.current;
+    const col = el?.children[at] as HTMLElement | undefined;
+    if (el && col) el.scrollLeft = col.offsetLeft - (el.children[0] as HTMLElement).offsetLeft;
+  }, [b, at]);
   return (
     <div>
       <p class="bracket-season">
         {/^\d{4}$/.test(b.season) ? `Édition ${b.season}` : `Saison ${b.season}`}
-        {!b.current && !/^\d{4}$/.test(b.season) && ' · la phase finale de la saison en cours commence en février'}
+        {!cup && !b.current && !/^\d{4}$/.test(b.season) && ' · la phase finale de la saison en cours commence en février'}
       </p>
-      <div class="bracket" role="list">
+      <div class={`bracket${cup ? ' cup' : ''}`} role="list" ref={box}>
         {b.rounds.map((r) => (
           <section class="bracket-col" key={r.slug} role="listitem" aria-label={r.name}>
             <h3>{r.name}</h3>
             <div class="bracket-ties">
-              {r.ties.map((t) => (
-                <Tie key={`${t.home.id}-${t.away.id}`} t={t} />
+              {(cup ? [...r.ties].sort((x, y) => Number(mine(y)) - Number(mine(x))) : r.ties).map((t) => (
+                <Tie key={`${t.home.id}-${t.away.id}-${t.legs[0]?.id}`} t={t} mine={mine(t)} />
               ))}
             </div>
           </section>

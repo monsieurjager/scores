@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Match } from '../types';
-import { COMPETITIONS, SPORTS, competitionById, isNational } from '../config/competitions';
+import { COMPETITIONS, SPORTS, isNational } from '../config/competitions';
 import { addDays, dayKeyOf, todayKey } from '../lib/date';
 import { DayStrip } from '../components/DayStrip';
 import { isStale } from '../lib/matchStats';
 import { useMatches } from '../hooks/useMatches';
+import { useUpcoming } from '../hooks/useUpcoming';
+import { usePlayers } from '../lib/players';
 import { useStored } from '../hooks/useStored';
 import { isFavMatch, useFavorites } from '../lib/favorites';
-import { effectiveComp, matchesFilter, type SportFilter } from '../lib/filters';
+import { effectiveComp, foldedByDefault, matchesFilter, type SportFilter } from '../lib/filters';
 import { enabledCompetitions, useSettings } from '../lib/settings';
 import { useOnline } from '../hooks/useOnline';
-import { Chips, CompLogo, Empty, ScoreCard, Section, Segmented, Skeletons } from '../components/ui';
+import { Chips, Empty, FoldGroup, ScoreCard, Section, Segmented, Skeletons } from '../components/ui';
 import { pushSheet } from '../lib/matchStore';
 import { useGestures } from '../hooks/useGestures';
 import { IconCalendar, IconSearch } from '../components/icons';
@@ -69,6 +71,14 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
   const liveAll = visible.filter(isLive).sort((a, b) => Number(isFavMatch(b, favKeys)) - Number(isFavMatch(a, favKeys)));
   const favMatches = visible.filter((m) => !isLive(m) && isFavMatch(m, favKeys)).sort((a, b) => a.kickoff.localeCompare(b.kickoff));
   const groups = COMPETITIONS.map((c) => ({ id: c.id, matches: visible.filter((m) => !isLive(m) && !isFavMatch(m, favKeys) && m.competitionId === c.id).sort((a, b) => a.kickoff.localeCompare(b.kickoff)) })).filter((g) => g.matches.length > 0);
+  // Compétitions repliées ou dépliées à la main (choix gardé par compétition)
+  const [folds, setFolds] = useStored<Record<string, boolean>>('folds.v1', {});
+  const isFolded = (id: string) => activeComp === 'all' && (folds[id] ?? foldedByDefault(id, visible.length));
+  // Aucune de mes équipes aujourd'hui : leur prochain match prend la place, en tête
+  const { players } = usePlayers();
+  const wantNext = isToday && state.status === 'ready' && favKeys.size + players.length > 0 && !visible.some((m) => isFavMatch(m, favKeys));
+  const upcoming = useUpcoming(wantNext);
+  const nextMatch = wantNext ? upcoming?.find((m) => dayKeyOf(m.kickoff) > dayKey && isFavMatch(m, favKeys) && filter(m)) : undefined;
   const [slide, setSlide] = useState<'' | 'next' | 'prev'>('');
   const go = (n: number) => {
     setSlide(n > 0 ? 'next' : 'prev');
@@ -125,7 +135,7 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
           {showChips && <Chips value={activeComp} options={compOptions} onChange={setComp} />}
           {showChips && COMPETITIONS.some((c) => c.id === activeComp) && (
             <button class="comp-link" onClick={() => pushSheet({ type: 'comp', id: activeComp })}>
-              Classement et journée · {COMPETITIONS.find((c) => c.id === activeComp)!.name} ›
+              {COMPETITIONS.find((c) => c.id === activeComp)!.cup ? 'Tableau et matchs' : 'Classement et journée'} · {COMPETITIONS.find((c) => c.id === activeComp)!.name} ›
             </button>
           )}
         </div>
@@ -154,6 +164,11 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
               </ul>
             </section>
           )}
+          {nextMatch && (
+            <Section title="Prochain match">
+              <ScoreCard m={nextMatch} withDate />
+            </Section>
+          )}
           {favMatches.length > 0 && (
             <Section title="Mes équipes">
               {favMatches.map((m) => (
@@ -161,24 +176,9 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
               ))}
             </Section>
           )}
-          {groups.map((g) =>
-            (
-              <section class="section" key={g.id}>
-                <button class="sc-group" onClick={() => pushSheet({ type: 'comp', id: g.id })}>
-                  <CompLogo id={g.id} size={20} />
-                  <span>{competitionById(g.id)?.name}</span>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
-                    <path d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
-                <ul class="live-list">
-                  {g.matches.map((m) => (
-                    <ScoreCard key={m.id} m={m} withComp={false} withDate={false} />
-                  ))}
-                </ul>
-              </section>
-            ),
-          )}
+          {groups.map((g) => (
+            <FoldGroup key={g.id} id={g.id} matches={g.matches} folded={isFolded(g.id)} onFold={() => setFolds({ ...folds, [g.id]: !isFolded(g.id) })} onOpen={() => pushSheet({ type: 'comp', id: g.id })} />
+          ))}
         </div>
       </main>
     </>

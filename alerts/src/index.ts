@@ -11,7 +11,7 @@ import { detect, lineupsAlert, type Alert, type Stored, type TeamSheet } from '.
 import { fetchDays, fetchEvent, signature, type Parsed } from './espn.ts';
 import { frenchName } from '../../src/config/teamNames.ts';
 import { generateVapid, sendPush, type Vapid } from './webpush.ts';
-import { matchIdsOf, recapFor, teamKeysOf, type RecapMatch } from './recap.ts';
+import { levelsOf, levelWants, matchIdsOf, recapFor, teamKeysOf, type RecapMatch } from './recap.ts';
 import { deadToken, sendApns, type ApnsConfig } from './apns.ts';
 import { important, liveAttributes, liveContent, type LiveContent, type LiveTeam } from './live.ts';
 
@@ -245,17 +245,21 @@ async function fetchLineups(comp: Competition, matchId: string): Promise<Alert |
 /** Alertes destinées à un abonné (ses équipes, ses préférences), avec le texte propre à son équipe. */
 function alertsFor(s: { teams: string; prefs: string }, alerts: Alert[]) {
   const entries = JSON.parse(s.teams) as string[];
-  const teams = new Set(entries.filter((e) => !e.startsWith('p:') && !e.startsWith('m:')));
+  const teams = new Set(entries.filter((e) => !e.startsWith('p:') && !/^[ml]:/.test(e)));
+  const levels = levelsOf(entries);
   const matchIds = matchIdsOf(entries);
   const players = new Set(entries.filter((e) => e.startsWith('p:')).map((e) => e.slice(2).split('@')[0]));
   const prefs = { ...DEFAULT_PREFS, ...(JSON.parse(s.prefs) as Partial<Prefs>) };
   const out: { a: Alert; body: string }[] = [];
   for (const a of alerts) {
-    if (!prefs[PREF_OF[a.kind]]) continue;
-    if (a.teamKeys.some((k) => teams.has(k))) {
+    const general = prefs[PREF_OF[a.kind]];
+    const mine = a.teamKeys.filter((k) => teams.has(k) && levelWants(levels.get(k), a.kind, general));
+    if (mine.length) {
       // Équipe suivie ; si le buteur est aussi un joueur suivi, le titre le met en avant
       const title = a.scorer && players.has(a.scorer.key) ? a.scorer.title : a.title;
-      out.push({ a: { ...a, title }, body: (a.bodyByTeam && a.teamKeys.map((k) => (teams.has(k) ? a.bodyByTeam![k] : undefined)).find(Boolean)) || a.body });
+      out.push({ a: { ...a, title }, body: (a.bodyByTeam && mine.map((k) => a.bodyByTeam![k]).find(Boolean)) || a.body });
+    } else if (!general) {
+      continue;
     } else if (a.scorer && players.has(a.scorer.key)) {
       // Seul le joueur est suivi : alerte à son nom (jamais silencieuse, l'abonné n'a pas reçu la première version)
       out.push({ a: { ...a, title: a.scorer.title, silent: false, update: false, tag: `${a.tag}-p` }, body: a.body });
@@ -330,7 +334,8 @@ async function liveStarts(env: Env, apns: ApnsConfig, natives: NativeRow[], plan
     if (!s.start_token) continue;
     const prefs = { ...DEFAULT_PREFS, ...(JSON.parse(s.prefs) as Partial<Prefs>) };
     if (!prefs.live) continue;
-    const teams = new Set(JSON.parse(s.teams) as string[]);
+    const levels = levelsOf(JSON.parse(s.teams) as string[]);
+    const teams = new Set((JSON.parse(s.teams) as string[]).filter((k) => !['final', 'none'].includes(levels.get(k) ?? '')));
     for (const [compId, planned] of Object.entries(plan.comps)) {
       const sport = COMPETITIONS.find((c) => c.id === compId)?.sport;
       for (const pm of planned) {
@@ -371,7 +376,7 @@ function cors(req: Request, env: Env): Record<string, string> {
 const json = (data: unknown, headers: Record<string, string>, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 
 // Équipes (« football:160 ») et joueurs suivis (« p:football:231388@football:160 »)
-const parseTeams = (v: unknown) => (Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && /^((football|rugby):\d{1,10}|p:(football|rugby):\d{1,12}@(football|rugby):\d{1,10}|m:[a-z0-9-]{1,24}-\d{1,12})$/.test(t)).slice(0, 150) : []);
+const parseTeams = (v: unknown) => (Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && /^((football|rugby):\d{1,10}|p:(football|rugby):\d{1,12}@(football|rugby):\d{1,10}|m:[a-z0-9-]{1,24}-\d{1,12}|l:(football|rugby):\d{1,10}=(goals|final|none))$/.test(t)).slice(0, 150) : []);
 function parsePrefs(v: unknown): Prefs {
   const p = (v ?? {}) as Record<string, unknown>;
   const prefs: Prefs = { ...DEFAULT_PREFS };

@@ -1,4 +1,4 @@
-import type { ComponentChildren } from 'preact';
+import { Fragment } from 'preact';
 import { useState } from 'preact/hooks';
 import { COMPETITIONS, isNational } from '../config/competitions';
 import { resetSettings, updateSettings, useSettings, type Settings as S } from '../lib/settings';
@@ -6,10 +6,12 @@ import { BUILD_DATE, checkForUpdate, clearOfflineCache } from '../lib/update';
 import { useOnline } from '../hooks/useOnline';
 import { useFavorites } from '../lib/favorites';
 import { usePlayers } from '../lib/players';
-import { CompLogo } from '../components/ui';
+import { CompLogo, Crest } from '../components/ui';
+import { fixLogo } from '../lib/logos';
+import { isNationalTeam } from '../lib/teams';
 import { Group, Icon, Row, Switch } from '../components/ios';
 import { alertsAvailable, disableAlerts, enableAlerts, isNative, isStandalone, pushSupported, sendTestAlert, syncAlerts } from '../lib/alerts';
-import type { AlertSettings } from '../lib/settings';
+import type { AlertLevel, AlertSettings } from '../lib/settings';
 
 // ---------------------------------------------------------------- briques « Réglages iOS »
 
@@ -37,7 +39,7 @@ const I = {
 
 // ---------------------------------------------------------------- alertes
 
-const ALERT_PREFS: { key: Exclude<keyof AlertSettings, 'enabled' | 'live'>; label: string; detail?: string; icon: string; bg: string }[] = [
+const ALERT_PREFS: { key: Exclude<keyof AlertSettings, 'enabled' | 'live' | 'teams'>; label: string; detail?: string; icon: string; bg: string }[] = [
   { key: 'goals', label: 'Buts et essais', detail: 'Et ceux de tes joueurs suivis', icon: I.ball, bg: '#30d158' },
   { key: 'kickoff', label: "Coup d'envoi", icon: I.play, bg: '#0a84ff' },
   { key: 'halftime', label: 'Mi-temps', icon: I.pause, bg: '#5e5ce6' },
@@ -45,6 +47,13 @@ const ALERT_PREFS: { key: Exclude<keyof AlertSettings, 'enabled' | 'live'>; labe
   { key: 'red', label: 'Cartons rouges', icon: I.card, bg: '#ff453a' },
   { key: 'lineups', label: 'Compositions officielles', detail: 'Environ 1 h avant le match', icon: I.lineup, bg: '#bf5af2' },
   { key: 'recap', label: 'Récap du matin', detail: 'À 9 h, les matchs du jour', icon: I.sun, bg: '#ff9f0a' },
+];
+
+const LEVELS: { id: AlertLevel; label: string }[] = [
+  { id: 'all', label: 'Tout' },
+  { id: 'goals', label: 'Buts et score final' },
+  { id: 'final', label: 'Score final' },
+  { id: 'none', label: 'Aucune' },
 ];
 
 function Alerts() {
@@ -69,7 +78,11 @@ function Alerts() {
     }
     setBusy(false);
   };
-  const setPref = (key: Exclude<keyof AlertSettings, 'enabled'>, on: boolean) => {
+  const setLevel = (key: string, level: AlertLevel) => {
+    updateSettings({ alerts: { ...a, teams: { ...a.teams, [key]: level } } });
+    syncAlerts();
+  };
+  const setPref = (key: Exclude<keyof AlertSettings, 'enabled' | 'teams'>, on: boolean) => {
     updateSettings({ alerts: { ...a, [key]: on } });
     syncAlerts();
   };
@@ -83,6 +96,7 @@ function Alerts() {
 
   const foot = msg || (denied ? 'Notifications bloquées : Réglages iPhone → Notifications → Scores.' : a.enabled && favs.length === 0 ? 'Ajoute des équipes favorites : les alertes ne concernent que leurs matchs.' : 'Uniquement pour les matchs de tes équipes favorites et de tes joueurs suivis.');
   return (
+    <>
     <Group title="Alertes" footer={<span role="status">{foot}</span>}>
       <Row icon={<Icon d={I.bell} bg="#ff453a" />} label="Alertes" detail={a.enabled ? 'Activées' : 'Désactivées'} right={<Switch on={a.enabled} label="Alertes" disabled={busy} onChange={toggle} />} />
       {a.enabled && native && <Row icon={<Icon d={I.phone} bg="#1c1c1e" />} label="Activité en direct" detail="Score sur l'écran verrouillé" right={<Switch on={a.live} label="Activité en direct" onChange={(on) => setPref('live', on)} />} />}
@@ -99,17 +113,38 @@ function Alerts() {
         />
       )}
     </Group>
+      {a.enabled && favs.length > 0 && (
+        <Group title="Alertes par équipe" footer="« Tout » suit les choix ci-dessus. Les autres niveaux ne concernent que l'équipe.">
+          {favs.map((f) => (
+            <Row
+              key={f.key}
+              icon={<Crest team={{ id: f.id, name: f.name, short: f.name.slice(0, 3).toUpperCase(), logo: fixLogo(f.sport, f.id, f.logo, isNationalTeam(f.sport, f.id)) }} size={30} />}
+              label={f.name}
+              right={
+                <select class="ig-select" aria-label={`Alertes pour ${f.name}`} value={a.teams[f.key] ?? 'all'} onChange={(e) => setLevel(f.key, (e.target as HTMLSelectElement).value as AlertLevel)}>
+                  {LEVELS.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              }
+            />
+          ))}
+        </Group>
+      )}
+    </>
   );
 }
 
 // ---------------------------------------------------------------- écran
 
-const GROUPS: { title: string; match: (c: (typeof COMPETITIONS)[number]) => boolean }[] = [
-  { title: 'Foot · clubs', match: (c) => c.sport === 'football' && !isNational(c) && !c.cup },
-  { title: 'Foot · coupes et trophées', match: (c) => c.sport === 'football' && !!c.cup },
-  { title: 'Foot · sélections', match: (c) => c.sport === 'football' && isNational(c) },
-  { title: 'Rugby · clubs', match: (c) => c.sport === 'rugby' && !isNational(c) },
-  { title: 'Rugby · XV de France', match: (c) => c.sport === 'rugby' && isNational(c) },
+const GROUPS: { title: string; icon: string; bg: string; match: (c: (typeof COMPETITIONS)[number]) => boolean }[] = [
+  { title: 'Foot · clubs', icon: I.ball, bg: '#30d158', match: (c) => c.sport === 'football' && !isNational(c) && !c.cup },
+  { title: 'Foot · coupes et trophées', icon: I.trophy, bg: '#ff9f0a', match: (c) => c.sport === 'football' && !!c.cup },
+  { title: 'Foot · sélections', icon: I.flag, bg: '#0a84ff', match: (c) => c.sport === 'football' && isNational(c) },
+  { title: 'Rugby · clubs', icon: I.star, bg: '#bf5af2', match: (c) => c.sport === 'rugby' && !isNational(c) },
+  { title: 'Rugby · XV de France', icon: I.flag, bg: '#5e5ce6', match: (c) => c.sport === 'rugby' && isNational(c) },
 ];
 
 const REFRESH: S['refreshSec'][] = [5, 10, 30, 60];
@@ -120,6 +155,7 @@ export function Settings() {
   const { favs } = useFavorites();
   const { players } = usePlayers();
   const [msg, setMsg] = useState('');
+  const [open, setOpen] = useState('');
   const toggleComp = (id: string, on: boolean) => updateSettings({ hiddenComps: on ? st.hiddenComps.filter((x) => x !== id) : [...st.hiddenComps, id] });
   const followed = COMPETITIONS.filter((c) => !st.hiddenComps.includes(c.id)).length;
   const version = BUILD_DATE ? BUILD_DATE.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'développement';
@@ -179,17 +215,30 @@ export function Settings() {
         />
       </Group>
 
-      {GROUPS.map((g) => {
-        const list = COMPETITIONS.filter(g.match);
-        const on = list.filter((c) => !st.hiddenComps.includes(c.id)).length;
-        return (
-          <Group key={g.title} title={`${g.title} · ${on}/${list.length}`}>
-            {list.map((c) => (
-              <Row key={c.id} icon={<CompLogo id={c.id} size={30} />} label={c.name} right={<Switch on={!st.hiddenComps.includes(c.id)} label={`Suivre ${c.name}`} onChange={(v) => toggleComp(c.id, v)} />} />
-            ))}
-          </Group>
-        );
-      })}
+      <Group title={`Compétitions · ${followed}/${COMPETITIONS.length}`} footer="Coupe de France et EFL Trophy : jusqu'aux quarts, seuls les matchs avec un club de première division sont affichés. Tous restent visibles sur la fiche de la compétition.">
+        {GROUPS.map((g) => {
+          const list = COMPETITIONS.filter(g.match);
+          const on = list.filter((c) => !st.hiddenComps.includes(c.id)).length;
+          const opened = open === g.title;
+          return (
+            <Fragment key={g.title}>
+              <button class={`ig-row tap ig-acc${opened ? ' open' : ''}`} aria-expanded={opened} onClick={() => setOpen(opened ? '' : g.title)}>
+                <Icon d={g.icon} bg={g.bg} />
+                <span class="ig-text">
+                  <span class="ig-label">{g.title}</span>
+                </span>
+                <span class="ig-value tnum">
+                  {on}/{list.length}
+                </span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 9l7 7 7-7" />
+                </svg>
+              </button>
+              {opened && list.map((c) => <Row key={c.id} icon={<CompLogo id={c.id} size={30} />} label={c.name} right={<Switch on={!st.hiddenComps.includes(c.id)} label={`Suivre ${c.name}`} onChange={(v) => toggleComp(c.id, v)} />} />)}
+            </Fragment>
+          );
+        })}
+      </Group>
 
       <Group title="Application" footer={msg ? <span role="status">{msg}</span> : undefined}>
         <Row

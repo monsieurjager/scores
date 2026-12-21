@@ -17,7 +17,7 @@ export function SearchSheet({ onBack, canGoBack }: { onBack: () => void; canGoBa
   useEffect(() => input.current?.focus(), []);
   const n = norm(q.trim());
   const comps = useMemo(() => (n ? COMPETITIONS.filter((c) => norm(c.name).includes(n)) : []), [n]);
-  const list = useMemo(() => (n ? (teams ?? []).filter((e) => norm(e.team.name).includes(n)).slice(0, 40) : []), [teams, n]);
+  const list = useMemo(() => (n ? (teams ?? []).filter((e) => norm(`${e.team.name} ${e.alias ?? ''}`).includes(n)).slice(0, 40) : []), [teams, n]);
   return (
     <Sheet title="Rechercher" label="Rechercher une équipe ou une compétition" canGoBack={canGoBack} onBack={onBack}>
       <label class="search glass">

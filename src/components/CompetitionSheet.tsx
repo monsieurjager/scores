@@ -66,11 +66,14 @@ export function CompetitionSheet({ id, canGoBack, onBack }: { id: string; canGoB
   const live = matchday.filter((m) => m.status === 'live');
   const hasTable = !!data && data.tables.length > 0;
   const tabs: { id: Tab; label: string }[] = [
+    ...(comp.cup && bracket ? [{ id: 'bracket' as Tab, label: 'Tableau' }] : []),
     ...(hasTable ? [{ id: 'table' as Tab, label: 'Classement' }] : []),
-    ...(matchday.length ? [{ id: 'day' as Tab, label: 'Journée' }] : []),
+    ...(matchday.length ? [{ id: 'day' as Tab, label: comp.cup ? 'Matchs' : 'Journée' }] : []),
     ...(leaders ? [{ id: 'leaders' as Tab, label: 'Buteurs' }] : []),
-    ...(bracket ? [{ id: 'bracket' as Tab, label: 'Phase finale' }] : []),
+    ...(bracket && !comp.cup ? [{ id: 'bracket' as Tab, label: 'Phase finale' }] : []),
   ];
+  // Coupe : le tableau est l'onglet principal, on l'attend pour ne pas changer d'onglet sous les yeux
+  const loading = data === undefined || (!!comp.cup && bracket === undefined);
   const current = tabs.some((t) => t.id === tab) ? tab : tabs[0]?.id;
 
   return (
@@ -83,7 +86,7 @@ export function CompetitionSheet({ id, canGoBack, onBack }: { id: string; canGoB
         </div>
       </div>
 
-      {tabs.length > 1 && (
+      {!loading && tabs.length > 1 && (
         <div class="mtabs flat" role="tablist" aria-label="Sections de la compétition">
           {tabs.map((t) => (
             <button key={t.id} role="tab" aria-selected={current === t.id} onClick={() => setTab(t.id)}>
@@ -93,7 +96,7 @@ export function CompetitionSheet({ id, canGoBack, onBack }: { id: string; canGoB
         </div>
       )}
 
-      {data === undefined && (
+      {loading && (
         <Section title="Chargement">
           <li class="card" style={{ padding: 16, listStyle: 'none' }} aria-busy="true">
             <div class="skeleton skeleton-line" />
@@ -126,11 +129,11 @@ export function CompetitionSheet({ id, canGoBack, onBack }: { id: string; canGoB
           </Section>
         ))}
 
-      {current === 'day' && (
+      {!loading && current === 'day' && (
         <section class="cgroup">
           <div class="cgroup-head static">
             <CompLogo id={comp.id} />
-            <span class="cgroup-name">Journée en cours</span>
+            <span class="cgroup-name">{comp.cup ? 'Derniers matchs' : 'Journée en cours'}</span>
           </div>
           <ul class="cgroup-list">
             {matchday.map((m) => (
@@ -157,9 +160,9 @@ export function CompetitionSheet({ id, canGoBack, onBack }: { id: string; canGoB
       )}
 
       {current === 'bracket' && bracket && (
-        <Section title="Phase finale">
+        <Section title={comp.cup ? 'Tableau' : 'Phase finale'}>
           <li style={{ listStyle: 'none' }}>
-            <BracketView b={bracket} />
+            <BracketView b={bracket} sport={comp.sport} cup={comp.cup} />
           </li>
         </Section>
       )}

@@ -55,10 +55,9 @@ export function Crest({ team, size }: { team: Team; size: number }) {
   const [attempt, setAttempt] = useState(0);
   const style = { '--s': `${size}px` };
   if (!team.logo || attempt >= 2) {
-    // Pastille aux couleurs du club, avec ses initiales
-    const bg = team.color && /^[0-9a-f]{6}$/i.test(team.color) ? `#${team.color}` : undefined;
+    // Pastille neutre avec les initiales (discrète à côté des vrais logos)
     return (
-      <span class={`crest crest-fallback${bg ? ' tinted' : ''}`} style={{ ...style, ...(bg ? { background: bg } : {}) }} aria-hidden="true">
+      <span class="crest crest-fallback" style={style} aria-hidden="true">
         {(team.short || initials(team.name)).slice(0, 4)}
       </span>
     );
@@ -84,6 +83,12 @@ export function Crest({ team, size }: { team: Team; size: number }) {
 }
 
 const hex = (c: string | undefined, alpha = 'd9') => (c && /^[0-9a-f]{6}$/i.test(c) ? `#${c}${alpha}` : `rgba(255,255,255,.08)`);
+/** Équipe battue : score le plus bas ; à égalité (tirs au but), celle qui perd la séance. */
+const lost = (m: Match, side: 'home' | 'away'): boolean => {
+  if (m.status !== 'finished' || m.homeScore == null || m.awayScore == null) return false;
+  const [h, a] = m.homeScore === m.awayScore && m.shootout ? [m.shootout.home, m.shootout.away] : [m.homeScore, m.awayScore];
+  return side === 'home' ? h < a : a < h;
+};
 const scoreOf = (m: Match) => (m.homeScore != null && m.awayScore != null ? ([m.homeScore, m.awayScore] as const) : null);
 
 
@@ -190,18 +195,50 @@ export function progressOf(m: Match, sport: 'football' | 'rugby'): number {
 
 
 
+/** Bloc d'une compétition sur l'écran Scores : le nom ouvre la fiche, le nombre de matchs replie ou déplie la liste. */
+export function FoldGroup({ id, matches, folded, onFold, onOpen }: { id: string; matches: Match[]; folded: boolean; onFold: () => void; onOpen: () => void }) {
+  const name = competitionById(id)?.name ?? id;
+  const n = `${matches.length} match${matches.length > 1 ? 's' : ''}`;
+  return (
+    <section class={`section fold${folded ? ' folded' : ''}`}>
+      <div class="fold-head">
+        <button class="sc-group" onClick={folded ? onFold : onOpen} aria-label={folded ? `Afficher ${name}` : `Fiche de ${name}`}>
+          <CompLogo id={id} size={20} />
+          <span>{name}</span>
+        </button>
+        <button class="fold-btn" aria-expanded={!folded} aria-label={`${name}, ${n} : ${folded ? 'déplier' : 'replier'}`} onClick={onFold}>
+          {n}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 9l7 7 7-7" />
+          </svg>
+        </button>
+      </div>
+      {!folded && (
+        <ul class="live-list">
+          {matches.map((m) => (
+            <ScoreCard key={m.id} m={m} withComp={false} withDate={false} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** Ligne de match dans un bloc de compétition : statut à gauche, équipes, scores à droite. */
 export function MatchRow({ m }: { m: Match }) {
   const s = scoreOf(m);
   const live = m.status === 'live';
   const done = m.status === 'finished';
   const stale = isStale(m);
-  const st = live ? clockLabel(m) : done ? 'Fin' : m.status === 'postponed' ? 'Rep.' : stale ? 'n.c.' : formatTime(m.kickoff).replace(' h 00', ' h');
-  const hw = done && s && s[0] > s[1];
-  const aw = done && s && s[1] > s[0];
+  const st = live ? clockLabel(m) : done ? (m.shootout ? `T.a.b.` : m.extraTime ? 'Prol.' : 'Fin') : m.status === 'postponed' ? 'Rep.' : stale ? 'n.c.' : formatTime(m.kickoff).replace(' h 00', ' h');
+  const hw = lost(m, 'away');
+  const aw = lost(m, 'home');
   return (
     <li class="mrow" aria-label={`${m.home.name} contre ${m.away.name}, détail du match`} {...openProps(m.id)}>
-      <span class={`mrow-st tnum${live ? ' live' : ''}`}>{st}</span>
+      <span class={`mrow-st tnum${live ? ' live' : ''}`}>
+        {st}
+        {done && m.shootout && <small>{m.shootout.home}–{m.shootout.away}</small>}
+      </span>
       <span class="mrow-teams">
         <span class={`mrow-team${aw ? ' dim' : hw ? ' win' : ''}`}>
           <Crest team={m.home} size={20} />
@@ -232,7 +269,7 @@ export function CompGroup({ id, matches, onOpen }: { id: string; matches: Match[
       <button class="cgroup-head" onClick={onOpen}>
         <CompLogo id={id} />
         <span class="cgroup-name">{comp?.name ?? id}</span>
-        <span class="cgroup-link">{id === 'amical' ? 'Matchs' : 'Classement'}</span>
+        <span class="cgroup-link">{id === 'amical' || comp?.oneOff ? 'Matchs' : comp?.cup ? 'Tableau' : 'Classement'}</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
           <path d="M9 5l7 7-7 7" />
         </svg>
@@ -261,12 +298,7 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
   const started = (live || done) && s;
   const hs = started ? scorers(m.events ?? [], m.home.id, sport) : [];
   const as = started ? scorers(m.events ?? [], m.away.id, sport) : [];
-  // Perdant : score le plus bas ; à égalité (tirs au but), celui qui perd la séance
-  const lose = (side: 'home' | 'away') => {
-    if (!done || !s) return false;
-    if (s[0] === s[1] && m.shootout) return side === 'home' ? m.shootout.home < m.shootout.away : m.shootout.away < m.shootout.home;
-    return side === 'home' ? s[0] < s[1] : s[1] < s[0];
-  };
+  const lose = (side: 'home' | 'away') => lost(m, side);
   const p = progressOf(m, sport);
   // Grande carte pour le direct ; ligne compacte pour les matchs terminés ou à venir (plus de matchs à l'écran)
   const compact = !(big ?? live);
@@ -275,6 +307,11 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
     const n = t.name.length <= max ? t.name : t.mid && t.mid.length < t.name.length ? t.mid : t.name;
     // Carte compacte : « Le Havre AC » → « Le Havre » (suffixes de club inutiles)
     return compact && n.length > max ? n.replace(/\s+(AC|FC|CF|SC|AFC|SK|FK|BK|CD|UD)$/, '') : n;
+  };
+  /** Noms longs : deux lignes si possible, sinon un caractère plus petit (jamais « Stade T… »). */
+  const fit = (n: string) => {
+    const w = Math.max(...n.split(/[\s-]/).map((x) => x.length));
+    return !compact || w <= 9 ? undefined : w <= 11 ? 'n-md' : 'n-sm';
   };
   const crest = compact ? 34 : 42;
   return (
@@ -288,7 +325,7 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
       <div class="sc-main">
         <div class={`sc-team${lose('home') ? ' lose' : ''}`}>
           <Crest team={m.home} size={crest} />
-          <span>{label(m.home)}</span>
+          <span class={fit(label(m.home))}>{label(m.home)}</span>
         </div>
         <span class={`sc-score tnum${lose('home') ? ' lose' : ''}`}>{started ? s![0] : ''}</span>
         <div class="sc-mid">
@@ -311,7 +348,7 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
         <span class={`sc-score tnum${lose('away') ? ' lose' : ''}`}>{started ? s![1] : ''}</span>
         <div class={`sc-team${lose('away') ? ' lose' : ''}`}>
           <Crest team={m.away} size={crest} />
-          <span>{label(m.away)}</span>
+          <span class={fit(label(m.away))}>{label(m.away)}</span>
         </div>
       </div>
       {!compact && (hs.length > 0 || as.length > 0) && (

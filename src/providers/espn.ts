@@ -4,6 +4,9 @@ import { COMPETITIONS } from '../config/competitions';
 import { rate, roleOf, type PlayerStats } from '../lib/ratings';
 import { fixLogo, initials } from '../lib/logos';
 import { frenchName } from '../config/teamNames';
+import { clubName, clubShort } from '../config/clubNames';
+import topClubs from '../data/topClubs.json';
+import { getFavorites, isFavMatch } from '../lib/favorites';
 import { enabledCompetitions } from '../lib/settings';
 import { knownRestDay, rememberCalendar } from '../lib/calendar';
 import { addDays, dayKeyOf, todayKey } from '../lib/date';
@@ -46,13 +49,15 @@ interface EspnDetail {
 export interface EspnEvent {
   id: string;
   date: string;
+  season?: { year?: number; slug?: string };
   status: { clock?: number; period?: number; displayClock?: string; type: { name: string; state: 'pre' | 'in' | 'post' } };
   competitions: { competitors: EspnCompetitor[]; details?: EspnDetail[] }[];
 }
 
 const toTeam = (t: EspnTeam, national: boolean, sport: 'football' | 'rugby' = 'football'): Team => {
   const base = t.displayName.length > 20 && t.shortDisplayName ? t.shortDisplayName : t.displayName;
-  const long = national ? frenchName(base) : base;
+  // Coupes : adversaire pas encore connu (« Quarterfinal 1 Winner »)
+  const long = national ? frenchName(base) : /\b(winner|tbd)\b/i.test(base) ? 'À déterminer' : clubName(sport, String(t.id), base);
   // Un écusson noir disparaît sur le verre sombre : on préfère la couleur alternative.
   // Quasi-noir (aucune composante vive) : invisible sur fond sombre. #0000CC (bleu France) est gardé.
   const dark = (hex?: string) => {
@@ -63,7 +68,7 @@ const toTeam = (t: EspnTeam, national: boolean, sport: 'football' | 'rugby' = 'f
   const logo = fixLogo(sport, String(t.id), t.logo ?? t.logos?.[0]?.href, national);
   // Abréviation ESPN fausse quand le logo l'est (Perpignan « USA ») : initiales du nom à la place
   const short = logo || national ? t.abbreviation ?? long.slice(0, 3).toUpperCase() : initials(long);
-  const mid = !national && t.shortDisplayName && t.shortDisplayName.length < long.length ? t.shortDisplayName : undefined;
+  const mid = national ? undefined : clubShort(sport, String(t.id)) ?? (t.shortDisplayName && t.shortDisplayName.length < long.length ? t.shortDisplayName : undefined);
   return { id: t.id, name: long, short, logo, color, ...(mid ? { mid } : {}) };
 };
 
@@ -143,6 +148,7 @@ export function normalize(e: EspnEvent, comp: Competition): Match | null {
     clock,
     ...(clockApprox ? { clockApprox } : {}),
     ...(shootout ? { shootout } : {}),
+    ...(comp.cup && e.season?.slug ? { round: e.season.slug } : {}),
     ...(e.status.type.name === 'STATUS_FINAL_AET' ? { extraTime: true } : {}),
     home: toTeam(home.team, !!comp.onlyTeams, comp.sport),
     away: toTeam(away.team, !!comp.onlyTeams, comp.sport),
@@ -162,6 +168,20 @@ async function fetchScoreboard(comp: Competition, query: string, signal?: AbortS
   return (json.events ?? []).map((e) => normalize(e, comp)).filter((m): m is Match => m !== null);
 }
 
+const TOP = new Set(topClubs);
+const LATE_ROUNDS = new Set(['quarterfinals', 'semifinals', 'final']);
+/** Petits matchs de coupe écartés des listes (ils restent visibles sur la fiche de la compétition). */
+export const worthShowing = (comp: Competition, m: Match, favs: Set<string>) =>
+  !comp.topOnly || LATE_ROUNDS.has(m.round ?? '') || TOP.has(m.home.id) || TOP.has(m.away.id) || isFavMatch(m, favs);
+const favKeys = () => new Set(getFavorites().map((f) => f.key));
+
+/** Mois à lire pour « À venir » : le mois en cours, et le suivant dès le 10. */
+export function monthsAhead(today = todayKey()): string[] {
+  const [y, m, d] = today.split('-').map(Number);
+  const key = (yy: number, mm: number) => `${yy}${String(mm).padStart(2, '0')}`;
+  return d < 10 ? [key(y, m)] : [key(y, m), m === 12 ? key(y + 1, 1) : key(y, m + 1)];
+}
+
 /** Compétitions ignorées lors du dernier chargement d'un jour (calendrier connu) : pour le suivi. */
 export const requestStats = { lastDay: { requested: 0, skipped: 0 } };
 
@@ -172,7 +192,10 @@ const byDay = (comp: Competition, dayKey: string, signal?: AbortSignal, fresh = 
     return Promise.resolve([]);
   }
   requestStats.lastDay.requested++;
-  return fetchScoreboard(comp, `?dates=${dayKey.replace(/-/g, '')}`, signal, fresh);
+  return fetchScoreboard(comp, `?dates=${dayKey.replace(/-/g, '')}`, signal, fresh).then((ms) => {
+    const favs = favKeys();
+    return ms.filter((m) => worthShowing(comp, m, favs));
+  });
 };
 
 export const espnProvider: MatchProvider = {
@@ -215,17 +238,25 @@ export const espnProvider: MatchProvider = {
   },
 
   async getUpcoming(signal) {
-    // ESPN accepte `dates=AAAA` (année entière) ou `dates=AAAAMMJJ`, mais pas de plage de dates.
+    // ESPN accepte `dates=AAAA`, `AAAAMM` ou `AAAAMMJJ`, mais pas de plage de dates.
     const year = new Date().getFullYear();
-    // Équipes nationales (France) : on lit l'année entière. Clubs : la journée en cours / la prochaine.
-    const jobs = enabledCompetitions().flatMap((c) => (c.onlyTeams ? [year, year + 1].map((y) => fetchScoreboard(c, `?dates=${y}&limit=800`, signal)) : [fetchScoreboard(c, '', signal)]));
+    const now = Date.now();
+    const favs = favKeys();
+    const next = (c: Competition, ms: Match[]) => ms.filter((m) => m.status === 'scheduled' && Date.parse(m.kickoff) > now && worthShowing(c, m, favs));
+    const all = async (c: Competition, queries: string[]) => next(c, (await Promise.all(queries.map((q) => fetchScoreboard(c, q, signal)))).flat());
+    const jobs = enabledCompetitions().map(async (c) => {
+      // Sélections : l'année entière. Clubs : mois par mois (la « journée en cours » d'ESPN reste vide entre deux journées).
+      if (c.onlyTeams) return all(c, [year, year + 1].map((y) => `?dates=${y}&limit=800`));
+      const list = c.oneOff ? [] : await all(c, monthsAhead().map((m) => `?dates=${m}&limit=400`));
+      return list.length ? list : all(c, ['']); // trêve, supercoupe : la prochaine affiche connue d'ESPN
+    });
     const results = await Promise.allSettled(jobs);
     const ok = results.filter((r): r is PromiseFulfilledResult<Match[]> => r.status === 'fulfilled');
     if (ok.length === 0 && results.length > 0) throw (results[0] as PromiseRejectedResult).reason;
-    const now = Date.now();
     const byId = new Map<string, Match>();
-    for (const r of ok) for (const m of r.value) if (m.status === 'scheduled' && new Date(m.kickoff).getTime() > now) byId.set(m.id, m);
-    return [...byId.values()].sort((a, b) => a.kickoff.localeCompare(b.kickoff));
+    for (const r of ok) for (const m of r.value) byId.set(m.id, m);
+    const list = [...byId.values()].sort((a, b) => a.kickoff.localeCompare(b.kickoff));
+    return ok.length < results.length ? Object.assign(list, { partial: true }) : list;
   },
 
   async getTeams() {
@@ -233,8 +264,8 @@ export const espnProvider: MatchProvider = {
     return (teamsData as { sport: 'football' | 'rugby'; id: string; name: string; logo?: string; color?: string; national: boolean }[]).map(
       (t): TeamEntry => {
         const logo = fixLogo(t.sport, t.id, t.logo, t.national);
-        const name = t.national ? frenchName(t.name) : t.name;
-        return { sport: t.sport, team: { id: t.id, name, short: logo ? name.slice(0, 3).toUpperCase() : initials(name), logo, color: t.color } };
+        const name = t.national ? frenchName(t.name) : clubName(t.sport, t.id, t.name);
+        return { sport: t.sport, alias: t.name, team: { id: t.id, name, short: logo ? name.slice(0, 3).toUpperCase() : initials(name), logo, color: t.color } };
       },
     );
   },
@@ -404,7 +435,8 @@ export const espnProvider: MatchProvider = {
   },
 
   async getBracket(comp, signal) {
-    if (comp.sport !== 'football' || !BRACKET_COMPS.has(comp.id)) return null;
+    if (comp.sport !== 'football' || !(comp.cup || BRACKET_COMPS.has(comp.id))) return null;
+    const names = roundNames(comp.id);
     const open = { ...comp, onlyTeams: undefined, onlyTeamIds: undefined }; // tout le tableau, pas seulement les équipes suivies
     const year = async (y: number) => {
       const r = await fetch(`${BASE}/soccer/${comp.espn.league}/scoreboard?dates=${y}&limit=800`, { signal });
@@ -412,14 +444,14 @@ export const espnProvider: MatchProvider = {
     };
     const now = new Date().getFullYear();
     const events = (await Promise.all([now - 1, now, now + 1].map((y) => year(y).catch(() => [])))).flat();
-    const ko = events.filter((e) => ROUND_NAMES[e.season?.slug ?? ''] !== undefined);
+    const ko = events.filter((e) => names[e.season?.slug ?? ''] !== undefined);
     if (!ko.length) return null;
     // Saison la plus récente qui a une phase finale (programmée ou jouée)
     const seasonYear = Math.max(...ko.map((e) => e.season?.year ?? 0));
     const mine = ko.filter((e) => (e.season?.year ?? 0) === seasonYear);
     const current = mine.some((e) => e.status.type.state !== 'post') || Date.now() - Math.max(...mine.map((e) => Date.parse(e.date))) < 120 * 86_400_000;
-    const rounds = Object.keys(ROUND_NAMES)
-      .map((slug) => ({ slug, name: ROUND_NAMES[slug], ties: ties(mine.filter((e) => e.season?.slug === slug), open, !!comp.onlyTeams) }))
+    const rounds = Object.keys(names)
+      .map((slug) => ({ slug, name: names[slug], ties: ties(mine.filter((e) => e.season?.slug === slug), open, !!comp.onlyTeams) }))
       .filter((r) => r.ties.length > 0);
     const out: Bracket = { season: seasonLabel(comp.id, seasonYear), current, rounds };
     return out;
@@ -548,9 +580,18 @@ const ROUND_NAMES: Record<string, string> = {
   '3rd-place-match': 'Match pour la 3e place',
   final: 'Finale',
 };
-type BracketEvent = EspnEvent & { season?: { year?: number; slug?: string }; competitions: (EspnEvent['competitions'][number] & { notes?: { headline?: string }[]; competitors: (EspnCompetitor & { winner?: boolean })[] })[] };
+/** Premiers tours des coupes, nommés comme en France (ESPN dit « third-round » pour les 32es de FA Cup). */
+const EARLY_ROUNDS: Record<string, Record<string, string>> = {
+  cdf: { 'round-of-64': '32es de finale' },
+  fa: { 'third-round': '32es de finale', 'fourth-round': '16es de finale', 'fifth-round': '8es de finale' },
+  efl: { 'third-round': '16es de finale', 'fourth-round': '8es de finale' },
+  ci: { 'first-round': '32es de finale', 'second-round': '16es de finale' },
+  dfb: { 'first-round': '32es de finale', 'second-round': '16es de finale' },
+};
+const roundNames = (compId: string): Record<string, string> => ({ ...(EARLY_ROUNDS[compId] ?? {}), ...ROUND_NAMES });
+type BracketEvent = EspnEvent & { competitions: (EspnEvent['competitions'][number] & { notes?: { headline?: string }[]; competitors: (EspnCompetitor & { winner?: boolean })[] })[] };
 
-const seasonLabel = (compId: string, y: number) => (compId === 'cdm' || compId === 'euro' ? String(y) : `${y}-${String(y + 1).slice(2)}`);
+const seasonLabel = (compId: string, y: number) => (compId === 'cdm' || compId === 'euro' || compId === 'cm' ? String(y) : `${y}-${String(y + 1).slice(2)}`);
 
 /** Regroupe les matchs d'un tour en confrontations (aller-retour), avec score cumulé et qualifié. */
 function ties(events: BracketEvent[], comp: Competition, national: boolean): BracketTie[] {
