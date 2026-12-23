@@ -24,7 +24,7 @@ function checkScoreboard(json, label) {
 
 // Une journée de championnat de foot et de rugby récente (dates fixes passées : contenu stable)
 checkScoreboard(await get(`${BASE}/soccer/eng.1/scoreboard?dates=20261107`), 'Premier League 7/11/2026');
-checkScoreboard(await get(`${BASE}/rugby/17567/scoreboard?dates=20261113`), 'Championnat des Nations 13/11/2026');
+checkScoreboard(await get(`${BASE}/rugby/270559/scoreboard?dates=20261219`), 'Top 14 19/12/2026');
 // Tableaux du jour (format courant)
 checkScoreboard(await get(`${BASE}/soccer/fra.1/scoreboard`), 'Ligue 1 (en cours)');
 // Classement et détail d'un match

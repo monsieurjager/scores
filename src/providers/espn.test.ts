@@ -68,15 +68,14 @@ describe('lecture des données ESPN', () => {
 
 describe('chargement d\'une journée : championnats en échec', () => {
   const board = (id: string) => ({ events: [{ id, date: '2025-01-05T19:45Z', status: { displayClock: "90'", type: { name: 'STATUS_FULL_TIME', state: 'post' } }, competitions: [{ competitors: [{ homeAway: 'home', score: '1', team: { id: '1', displayName: 'A' } }, { homeAway: 'away', score: '0', team: { id: '2', displayName: 'B' } }] }] }] });
-  const run = async (failing: (url: string, n: number) => boolean) => {
+  const run = async (failing: (url: string, n: number) => boolean, status = 503, calls = new Map<string, number>()) => {
     const { espnProvider } = await import('./espn');
-    const calls = new Map<string, number>();
     const orig = globalThis.fetch;
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = String(input);
       const n = (calls.get(url) ?? 0) + 1;
       calls.set(url, n);
-      if (failing(url, n)) return new Response('', { status: 503 });
+      if (failing(url, n)) return new Response('', { status });
       return new Response(JSON.stringify(board(url.includes('fra.1') ? '1' : '2')), { status: 200 });
     }) as typeof fetch;
     try {
@@ -95,6 +94,16 @@ describe('chargement d\'une journée : championnats en échec', () => {
     expect((r as { partial?: boolean }).partial).toBe(true);
     expect(r.some((m) => m.competitionId === 'l1')).toBe(false);
     expect(r.length).toBeGreaterThan(0);
+  });
+  it('compétition retirée par ESPN (HTTP 400) : journée complète sans elle, aucune relance', async () => {
+    const calls = new Map<string, number>();
+    const r = await run((u) => u.includes('fra.1'), 400, calls);
+    expect((r as { partial?: boolean }).partial).toBeUndefined();
+    expect(r.length).toBeGreaterThan(0);
+    expect([...calls].filter(([u]) => u.includes('fra.1')).every(([, n]) => n === 1)).toBe(true);
+  });
+  it('tout est refusé : erreur affichée, pas une journée vide', async () => {
+    await expect(run(() => true, 400)).rejects.toThrow();
   });
 });
 

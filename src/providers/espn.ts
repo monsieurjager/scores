@@ -165,6 +165,7 @@ async function fetchScoreboard(comp: Competition, query: string, signal?: AbortS
   const url = `${BASE}/${comp.espn.sport}/${comp.espn.league}/scoreboard${query}`;
   // fresh : rafraîchissement en direct, on évite le cache HTTP du navigateur (ESPN garde ses réponses ~1 à 9 s)
   const res = await fetch(url, { signal, cache: fresh ? 'no-store' : 'default' });
+  if (res.status === 400 || res.status === 404) throw new LeagueGone(`ESPN ${comp.id}: HTTP ${res.status}`);
   if (!res.ok) throw new Error(`ESPN ${comp.id}: HTTP ${res.status}`);
   const json = (await res.json()) as { events?: EspnEvent[] };
   rememberCalendar(comp.id, json);
@@ -187,6 +188,13 @@ export function monthsAhead(today = todayKey()): string[] {
 
 /** Compétitions ignorées lors du dernier chargement d'un jour (calendrier connu) : pour le suivi. */
 export const requestStats = { lastDay: { requested: 0, skipped: 0 } };
+
+/**
+ * ESPN ne connaît pas (ou plus) cette compétition : ce n'est pas une panne passagère.
+ * On fait sans elle, sans réessayer ni marquer la journée comme incomplète.
+ */
+class LeagueGone extends Error {}
+const outage = (r: PromiseSettledResult<unknown>) => r.status === 'rejected' && !(r.reason instanceof LeagueGone);
 
 const byDay = (comp: Competition, dayKey: string, signal?: AbortSignal, fresh = false): Promise<Match[]> => {
   // Jour de repos connu d'après le calendrier : pas de requête (jamais pour un jour passé : on préfère la certitude).
@@ -224,12 +232,12 @@ export const espnProvider: MatchProvider = {
       );
     let results = await run(plan);
     // Championnats en échec (réseau lent, délai dépassé) : une nouvelle tentative avant de renoncer
-    let failed = plan.filter((_, i) => results[i].status === 'rejected');
+    let failed = plan.filter((_, i) => outage(results[i]));
     if (failed.length > 0 && failed.length < plan.length && !signal?.aborted) {
       await new Promise((r) => setTimeout(r, 700));
       const again = await run(failed);
-      results = results.map((r, i) => (r.status === 'rejected' ? again[failed.indexOf(plan[i])] ?? r : r));
-      failed = plan.filter((_, i) => results[i].status === 'rejected');
+      results = results.map((r, i) => (outage(r) ? again[failed.indexOf(plan[i])] ?? r : r));
+      failed = plan.filter((_, i) => outage(results[i]));
     }
     const ok = results.filter((r): r is PromiseFulfilledResult<Match[]> => r.status === 'fulfilled');
     if (ok.length === 0 && results.length > 0) throw (results[0] as PromiseRejectedResult).reason;
@@ -259,7 +267,7 @@ export const espnProvider: MatchProvider = {
     const byId = new Map<string, Match>();
     for (const r of ok) for (const m of r.value) byId.set(m.id, m);
     const list = [...byId.values()].sort((a, b) => a.kickoff.localeCompare(b.kickoff));
-    return ok.length < results.length ? Object.assign(list, { partial: true }) : list;
+    return results.some(outage) ? Object.assign(list, { partial: true }) : list;
   },
 
   async getTeams() {
