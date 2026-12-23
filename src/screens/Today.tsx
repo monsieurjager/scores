@@ -14,6 +14,7 @@ import { effectiveComp, foldedByDefault, matchesFilter, type SportFilter } from 
 import { enabledCompetitions, useSettings } from '../lib/settings';
 import { useOnline } from '../hooks/useOnline';
 import { Chips, Empty, FoldGroup, ScoreCard, Section, Segmented, Skeletons } from '../components/ui';
+import { SinceCard, useSince } from '../components/SinceCard';
 import { StakeCard } from '../components/StakeCard';
 import { pushSheet } from '../lib/matchStore';
 import { useGestures } from '../hooks/useGestures';
@@ -94,7 +95,10 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
   // Aucune de mes équipes aujourd'hui : leur prochain match prend la place, en tête
   const { players } = usePlayers();
   const wantNext = isToday && state.status === 'ready' && favKeys.size + players.length > 0 && !visible.some((m) => isFavMatch(m, favKeys));
-  const upcoming = useUpcoming(wantNext);
+  const since = useSince(favKeys, isToday && state.status === 'ready');
+  const upcoming = useUpcoming(wantNext || since.wantsProgramme);
+  // Mes matchs connus : retenus, pour dire à la prochaine visite ce qu'ils ont donné
+  useEffect(() => since.note([...(state.status === 'ready' ? state.matches : []), ...(upcoming ?? [])].filter((m) => isFavMatch(m, favKeys)), !!upcoming), [state, upcoming]);
   const nextMatch = wantNext ? upcoming?.find((m) => dayKeyOf(m.kickoff) > dayKey && isFavMatch(m, favKeys) && filter(m)) : undefined;
   const [slide, setSlide] = useState<'' | 'next' | 'prev'>('');
   const go = (n: number) => {
@@ -168,6 +172,7 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
               onAction={onUpcoming}
             />
           )}
+          {isToday && activeComp === 'all' && since.items.length > 0 && <SinceCard items={since.items.filter((x) => sport === 'all' || x.sport === sport)} onDone={since.done} />}
           {liveAll.length > 0 && (
             <section class="section">
               <h2 class="section-title is-live">
