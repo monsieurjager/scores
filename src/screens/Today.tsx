@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Match } from '../types';
 import { COMPETITIONS, SPORTS, isNational } from '../config/competitions';
 import { addDays, dayKeyOf, todayKey } from '../lib/date';
+import { cachedDay } from '../lib/dayCache';
 import { DayStrip } from '../components/DayStrip';
 import { isStale } from '../lib/matchStats';
 import { useMatches } from '../hooks/useMatches';
@@ -13,6 +14,7 @@ import { effectiveComp, foldedByDefault, matchesFilter, type SportFilter } from 
 import { enabledCompetitions, useSettings } from '../lib/settings';
 import { useOnline } from '../hooks/useOnline';
 import { Chips, Empty, FoldGroup, ScoreCard, Section, Segmented, Skeletons } from '../components/ui';
+import { StakeCard } from '../components/StakeCard';
 import { pushSheet } from '../lib/matchStore';
 import { useGestures } from '../hooks/useGestures';
 import { IconCalendar, IconSearch } from '../components/icons';
@@ -22,7 +24,12 @@ import { IconCalendar, IconSearch } from '../components/icons';
 let dayParamUsed = false;
 const initialDay = () => {
   const d = new URLSearchParams(location.search).get('day');
-  if (dayParamUsed || !d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return todayKey();
+  if (dayParamUsed || !d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    // Passé minuit, un match de la veille encore en cours : on reste sur la veille
+    const eve = addDays(todayKey(), -1);
+    const recent = (m: Match) => Date.now() - Date.parse(m.kickoff) < 3.5 * 3_600_000;
+    return cachedDay(eve)?.some((m) => recent(m) && Date.parse(m.kickoff) < Date.now() && (m.status === 'live' || m.status === 'scheduled')) ? eve : todayKey();
+  }
   dayParamUsed = true;
   return d;
 };
@@ -176,13 +183,13 @@ export function Today({ onUpcoming }: { onUpcoming: () => void }) {
           )}
           {nextMatch && (
             <Section title="Prochain match">
-              <ScoreCard m={nextMatch} withDate big />
+              <StakeCard m={nextMatch} withDate />
             </Section>
           )}
           {favMatches.length > 0 && (
             <Section title="Mes équipes">
               {favMatches.map((m) => (
-                <ScoreCard key={m.id} m={m} withDate={false} big={favMatches.length <= 2 || m === lead} />
+                favMatches.length <= 2 || m === lead ? <StakeCard key={m.id} m={m} withDate={false} /> : <ScoreCard key={m.id} m={m} withDate={false} big={false} />
               ))}
             </Section>
           )}

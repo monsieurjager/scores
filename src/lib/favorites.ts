@@ -63,6 +63,7 @@ try {
 }
 
 export const getFavorites = () => state;
+export const replaceFavorites = (list: Fav[]) => write(list);
 
 export function useFavorites() {
   const [, bump] = useState(0);

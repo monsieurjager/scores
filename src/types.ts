@@ -121,7 +121,29 @@ export interface CompetitionView {
 }
 
 /** Compléments du détail : statistiques, compositions, remplacements, stade. */
+export type FeedKind = 'goal' | 'shootout' | 'penalty' | 'penaltyMiss' | 'post' | 'save' | 'miss' | 'block' | 'corner' | 'offside' | 'yellow' | 'red' | 'sub' | 'var' | 'injury' | 'added' | 'phase';
+
+/** Une action du fil du match (football). */
+export interface FeedItem {
+  id: string;
+  kind: FeedKind;
+  clock: string; // « 45'+2 »
+  seconds: number;
+  /** 1, 2 : mi-temps · 3, 4 : prolongation · 5 : tirs au but */
+  period: number;
+  teamId?: string;
+  player?: string;
+  title: string;
+  detail?: string;
+  /** Score après l'action (buts, fins de période) */
+  score?: string;
+  /** Temps fort */
+  major: boolean;
+}
+
 export interface MatchSummary {
+  /** Fil du match ; absent si ESPN ne décrit pas le jeu (rugby, petits matchs) */
+  feed?: FeedItem[];
   venue?: string;
   attendance?: number;
   stats: SummaryStat[];

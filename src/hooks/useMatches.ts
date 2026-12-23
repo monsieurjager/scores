@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { Match } from '../types';
 import { provider } from '../providers';
-import { todayKey } from '../lib/date';
+import { addDays, todayKey } from '../lib/date';
 import { publishMatches } from '../lib/matchStore';
 import { cachedDay, storeDay } from '../lib/dayCache';
 import { useSettings } from '../lib/settings';
@@ -10,12 +10,17 @@ export type LoadState = { status: 'loading' } | { status: 'error' } | { status: 
 
 // Intervalle choisi dans les réglages (5 s par défaut : ESPN garde ses réponses 1 à 9 s, descendre plus bas ne servirait à rien).
 
+/** Jour à rafraîchir : aujourd'hui, et la veille tant qu'un match commencé avant minuit n'est pas fini. */
+const isCurrent = (dayKey: string) => dayKey === todayKey() || dayKey === addDays(todayKey(), -1);
+
 /** Compétitions qui ont besoin d'être rafraîchies : match en cours, ou coup d'envoi dépassé. */
 function activeCompetitions(matches: Match[]): string[] {
   const now = Date.now();
   const ids = new Set<string>();
   for (const m of matches) {
-    if (m.status === 'live' || (m.status === 'scheduled' && new Date(m.kickoff).getTime() <= now + 60_000)) ids.add(m.competitionId);
+    const k = new Date(m.kickoff).getTime();
+    // Au-delà de 6 h, un match resté « en cours » ou jamais commencé ne bougera plus : inutile d'insister
+    if ((m.status === 'live' || (m.status === 'scheduled' && k <= now + 60_000)) && now - k < 6 * 3_600_000) ids.add(m.competitionId);
   }
   return [...ids];
 }
@@ -81,7 +86,7 @@ export function useMatches(dayKey: string) {
   }, [load]);
 
   useEffect(() => {
-    if (state.status !== 'ready' || dayKey !== todayKey()) return;
+    if (state.status !== 'ready' || !isCurrent(dayKey)) return;
     const active = activeCompetitions(state.matches);
     if (active.length > 0) {
       const id = setInterval(() => document.visibilityState === 'visible' && load(true, active), refreshSec * 1000);
@@ -100,7 +105,7 @@ export function useMatches(dayKey: string) {
   // Retour au premier plan : mise à jour immédiate si un match est en cours
   useEffect(() => {
     const onVis = () => {
-      if (document.visibilityState !== 'visible' || state.status !== 'ready' || dayKey !== todayKey()) return;
+      if (document.visibilityState !== 'visible' || state.status !== 'ready' || !isCurrent(dayKey)) return;
       const active = activeCompetitions(state.matches);
       if (active.length > 0) load(true, active);
     };

@@ -1,4 +1,6 @@
-import type { Bracket, BracketTie, Competition, CompetitionView, Leaders, Leader, RosterPlayer, EventKind, FormResult, HeadToHead, Lineup, LineupPlayer, Match, MatchEvent, MatchProvider, MatchSummary, SummaryStat, MatchStatus, StandingRow, StandingsTable, Team, TeamEntry } from '../types';
+import { completeTable, resultsOf, type TeamResult } from '../lib/rugbyTable';
+import { toFeed, type EspnComment } from '../lib/feed';
+import type { Bracket, BracketTie, Competition, CompetitionView, Leaders, Leader, RosterPlayer, EventKind, FormResult, HeadToHead, Lineup, LineupPlayer, Match, MatchEvent, MatchProvider, MatchSummary, SummaryStat, MatchStatus, StandingRow, StandingsTable, Team, TeamEntry, SportId } from '../types';
 import teamsData from '../data/teams.json';
 import { COMPETITIONS } from '../config/competitions';
 import { rate, roleOf, type PlayerStats } from '../lib/ratings';
@@ -186,6 +188,12 @@ export function monthsAhead(today = todayKey()): string[] {
   return d < 10 ? [key(y, m)] : [key(y, m), m === 12 ? key(y + 1, 1) : key(y, m + 1)];
 }
 
+/** Requêtes pour un mois (« 202610 »). Rugby : ESPN oublie le 31 quand on demande le mois entier. */
+export function monthQueries(sport: SportId, month: string): string[] {
+  const days = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(4)), 0)).getUTCDate();
+  return [`?dates=${month}&limit=400`, ...(sport === 'rugby' && days === 31 ? [`?dates=${month}31`] : [])];
+}
+
 /** Compétitions ignorées lors du dernier chargement d'un jour (calendrier connu) : pour le suivi. */
 export const requestStats = { lastDay: { requested: 0, skipped: 0 } };
 
@@ -258,7 +266,7 @@ export const espnProvider: MatchProvider = {
     const jobs = enabledCompetitions().map(async (c) => {
       // Sélections : l'année entière. Clubs : mois par mois (la « journée en cours » d'ESPN reste vide entre deux journées).
       if (c.onlyTeams) return all(c, [year, year + 1].map((y) => `?dates=${y}&limit=800`));
-      const list = c.oneOff ? [] : await all(c, monthsAhead().map((m) => `?dates=${m}&limit=400`));
+      const list = c.oneOff ? [] : await all(c, monthsAhead().flatMap((m) => monthQueries(c.sport, m)));
       return list.length ? list : all(c, ['']); // trêve, supercoupe : la prochaine affiche connue d'ESPN
     });
     const results = await Promise.allSettled(jobs);
@@ -290,7 +298,8 @@ export const espnProvider: MatchProvider = {
       gameInfo?: { venue?: { fullName?: string; address?: { city?: string } }; attendance?: number };
       boxscore?: { teams?: { homeAway: 'home' | 'away'; statistics?: { name: string; displayValue: string }[] }[] };
       rosters?: { homeAway: 'home' | 'away'; team?: { id?: string }; formation?: string; roster?: { starter?: boolean; jersey?: string; subbedIn?: boolean; subbedOut?: boolean; position?: { abbreviation?: string }; athlete: Ath; stats?: { name: string; value?: number }[] }[] }[];
-      header?: { competitions?: { status?: { type?: { state?: string } }; competitors?: { homeAway: 'home' | 'away'; score?: string }[] }[] };
+      header?: { competitions?: { status?: { type?: { state?: string } }; competitors?: { homeAway: 'home' | 'away'; score?: string; team?: { id?: string; displayName?: string } }[] }[] };
+      commentary?: EspnComment[];
       keyEvents?: { id: string; type: { text: string }; scoringPlay?: boolean; clock?: { value?: number; displayValue?: string }; team?: { id: string }; participants?: { athlete: Ath }[] }[];
       lastFiveGames?: { team: { id: string }; events?: { gameResult?: string; score?: string; gameDate?: string; atVs?: string; homeTeamScore?: string; awayTeamScore?: string; opponent?: { displayName?: string } }[] }[];
       seasonseries?: { events?: { date?: string; competitors?: { homeAway: string; score?: string | { displayValue?: string }; team: { displayName?: string } }[] }[] }[];
@@ -400,6 +409,14 @@ export const espnProvider: MatchProvider = {
     }
     h2h.sort((x, y) => y.date.localeCompare(x.date));
 
+    // Fil du match (football) : les équipes y sont désignées par leur nom ESPN
+    const sideOf = (s: 'home' | 'away') => {
+      const t = hc?.competitors?.find((c) => c.homeAway === s)?.team;
+      return t?.id && t.displayName ? { id: String(t.id), name: t.displayName } : null;
+    };
+    const [fHome, fAway] = [sideOf('home'), sideOf('away')];
+    const feed = comp.sport === 'football' && fHome && fAway ? toFeed(j.commentary, fHome, fAway) : null;
+
     const v = j.gameInfo?.venue;
     const summary: MatchSummary = {
       venue: v?.fullName ? [v.fullName, v.address?.city].filter(Boolean).join(', ') : undefined,
@@ -410,6 +427,7 @@ export const espnProvider: MatchProvider = {
       form: fh.length || fa.length ? { home: fh, away: fa } : undefined,
       h2h: h2h.slice(0, 5),
       assists,
+      ...(feed ? { feed } : {}),
     };
     return summary;
   },
@@ -509,6 +527,9 @@ const ZONES: [RegExp, string, string][] = [
   [/conference league/i, 'Ligue Conférence', '#22c55e'],
   [/relegation playoff|relegation play-off/i, 'Barrage de relégation', '#fb8a5c'],
   [/relegation/i, 'Relégation', '#ef4444'],
+  [/knockout phase playoffs/i, 'Barrages', '#7cb3ff'],
+  [/round of 16/i, 'Huitièmes de finale', '#3b82f6'],
+  [/eliminated/i, 'Éliminé', '#6b7280'],
   [/semi|quarter|knockout|playoff|play-off|round of 16|qualif|advance/i, 'Qualification', '#3b82f6'],
 ];
 function zoneOf(desc?: string, color?: string): StandingRow['zone'] {
@@ -521,10 +542,19 @@ const standingsCache = new Map<string, { at: number; table: StandingsTable }>();
 
 /** Tous les groupes du classement d'une compétition (null : pas de classement). */
 async function fetchStandingGroups(comp: Competition, signal?: AbortSignal): Promise<StandingsTable[] | null> {
-  const res = await fetch(`https://site.api.espn.com/apis/v2/sports/${comp.espn.sport}/${comp.espn.league}/standings`, { signal });
-  if (!res.ok) return null;
   type Entry = { team: EspnTeam; note?: { color?: string; description?: string }; stats?: { name: string; value?: number | string; displayValue?: string }[] };
-  const json = (await res.json()) as { children?: { name?: string; standings?: { entries?: Entry[] } }[] };
+  type Raw = { season?: { year?: number }; children?: { name?: string; standings?: { season?: number; entries?: Entry[] } }[] };
+  const read = async (query = ''): Promise<Raw | null> => {
+    const res = await fetch(`https://site.api.espn.com/apis/v2/sports/${comp.espn.sport}/${comp.espn.league}/standings${query}`, { signal });
+    return res.ok ? ((await res.json()) as Raw) : null;
+  };
+  let json = await read();
+  if (!json) return null;
+  // ESPN sert parfois une vieille saison par défaut (Top 14 : 2022-23 !) : on redemande la saison en cours, ou rien.
+  const year = json.season?.year;
+  const shown = json.children?.[0]?.standings?.season;
+  if (year && shown && shown !== year) json = await read(`?season=${year}&seasontype=1`);
+  if (!json) return null;
   const groups = (json.children ?? []).filter((g) => g.standings?.entries?.length);
   if (groups.length === 0) return null;
   const num = (e: Entry, ...names: string[]): number | null => {
@@ -538,15 +568,15 @@ async function fetchStandingGroups(comp: Competition, signal?: AbortSignal): Pro
     return null;
   };
   const txt = (e: Entry, ...names: string[]) => names.map((n) => e.stats?.find((x) => x.name === n)?.displayValue).find((v) => v != null && v !== '') ?? '';
-  return groups.map((g) => {
+  const tables = groups.map((g) => {
     const groupName = (g.name ?? '').replace(/^\d{4}-\d{2,4}\s+/, '').replace('Northern Hemisphere', 'Hémisphère nord').replace('Southern Hemisphere', 'Hémisphère sud').replace(/League ([A-D])/, 'Ligue $1').replace('Group', 'Groupe').replace('Pool', 'Poule');
     const rows: StandingRow[] = g.standings!.entries!
       .map((e, i): StandingRow => ({
         rank: num(e, 'rank', 'playoffSeed') ?? i + 1,
         team: toTeam(e.team, !!comp.onlyTeams, comp.sport),
         played: num(e, 'gamesPlayed'),
-        won: num(e, 'wins'),
-        drawn: num(e, 'ties', 'draws'),
+        won: num(e, 'wins', 'gamesWon'),
+        drawn: num(e, 'ties', 'draws', 'gamesDrawn'),
         lost: num(e, 'losses', 'gamesLost'),
         diff: txt(e, 'pointDifferential', 'pointsDifference', 'differential'),
         points: num(e, 'points'),
@@ -555,6 +585,39 @@ async function fetchStandingGroups(comp: Competition, signal?: AbortSignal): Pro
       .sort((a, b) => a.rank - b.rank);
     return { title: groups.length > 1 && groupName ? groupName : comp.name, rows };
   });
+  if (comp.id !== 'top14' || !year) return tables;
+  const results = await seasonResults(comp, year, signal).catch(() => []);
+  return tables.map((t) => completeTable(t, results));
+}
+
+/** Résultats de la saison (août → aujourd'hui), mois par mois : les mois passés, définitifs, restent sur l'appareil. */
+async function seasonResults(comp: Competition, year: number, signal?: AbortSignal): Promise<TeamResult[]> {
+  const key = `results.v2.${comp.id}.${year}`;
+  const store: Record<string, TeamResult[]> = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, TeamResult[]>;
+    } catch {
+      return {};
+    }
+  })();
+  const now = todayKey().slice(0, 7).replace('-', '');
+  const months = [...[8, 9, 10, 11, 12].map((m) => `${year - 1}${String(m).padStart(2, '0')}`), ...[1, 2, 3, 4, 5, 6].map((m) => `${year}0${m}`)].filter((m) => m <= now);
+  const lists = await Promise.all(
+    months.map(async (m) => {
+      if (store[m]) return store[m];
+      const ms = (await Promise.all(monthQueries(comp.sport, m).map((q) => fetchScoreboard(comp, q, signal)))).flat();
+      const res = resultsOf([...new Map(ms.map((x) => [x.id, x])).values()], comp.id);
+      // Mois clos depuis une semaine : définitif (ESPN y laisse parfois l'ancienne date d'un match reporté)
+      if (m < addDays(todayKey(), -7).slice(0, 7).replace('-', '')) store[m] = res;
+      return res;
+    }),
+  );
+  try {
+    localStorage.setItem(key, JSON.stringify(store));
+  } catch {
+    /* stockage plein : relu la prochaine fois */
+  }
+  return lists.flat();
 }
 
 /** Calendrier d'une équipe (format « schedule » d'ESPN, ramené au format des tableaux de scores). */

@@ -311,7 +311,7 @@ export function ScoreDigit({ value, class: cls = '' }: { value: number | undefin
  * Carte de match « à la Apple Sports » : horizontale et compacte.
  * Écussons sur les bords, scores en grand près du centre, statut au milieu, buteurs en petit dessous.
  */
-export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; withComp?: boolean; big?: boolean; withDate?: boolean }) {
+export function ScoreCard({ m, withComp = true, big, withDate, foot }: { m: Match; withComp?: boolean; big?: boolean; withDate?: boolean; foot?: string }) {
   const comp = competitionById(m.competitionId);
   const s = scoreOf(m);
   const sport = comp?.sport ?? 'football';
@@ -376,6 +376,7 @@ export function ScoreCard({ m, withComp = true, big, withDate }: { m: Match; wit
           <span class={fit(label(m.away))}>{label(m.away)}</span>
         </div>
       </div>
+      {!compact && foot && <p class="sc-foot">{foot}</p>}
       {!compact && (goal || hs.length > 0 || as.length > 0) && (
         <div class="sc-scorers">
           {goal && (

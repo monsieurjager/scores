@@ -25,7 +25,8 @@ describe('classement en direct', () => {
   });
   it('rugby : bonus défensif et offensif', () => {
     expect(matchPoints('rugby', 20, 24, { compId: 'top14' })).toBe(1);
-    expect(matchPoints('rugby', 40, 20, { compId: 'top14' })).toBe(5);
+    expect(matchPoints('rugby', 40, 20, { compId: 'top14', triesUs: 5, triesThem: 2 })).toBe(5);
+    expect(matchPoints('rugby', 40, 20, { compId: 'top14', triesUs: 4, triesThem: 2 })).toBe(4);
     expect(matchPoints('rugby', 30, 10, { compId: 'six', triesUs: 4 })).toBe(5);
   });
   it('sans match en cours : classement inchangé', () => {

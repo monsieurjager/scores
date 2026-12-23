@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { competitionById } from '../config/competitions';
-import { normalize, monthsAhead, worthShowing, type EspnEvent } from './espn';
+import { normalize, monthQueries, monthsAhead, worthShowing, type EspnEvent } from './espn';
 
 const event = (o: { state?: 'pre' | 'in' | 'post'; name?: string; clock?: string; home?: [string, string, string]; away?: [string, string, string]; hs?: string; as?: string; details?: unknown[] } = {}): EspnEvent => ({
   id: '42',
@@ -183,6 +183,11 @@ describe('petits matchs de coupe et mois à lire', () => {
   it('mois : le suivant dès le 10, passage à l’année suivante', () => {
     expect(monthsAhead('2026-11-05')).toEqual(['202611']);
     expect(monthsAhead('2026-12-21')).toEqual(['202612', '202701']);
+  });
+  it('rugby : le 31 est demandé à part (oublié par ESPN)', () => {
+    expect(monthQueries('rugby', '202610')).toEqual(['?dates=202610&limit=400', '?dates=20261031']);
+    expect(monthQueries('rugby', '202611')).toHaveLength(1);
+    expect(monthQueries('football', '202610')).toHaveLength(1);
   });
   it('noms de clubs : Barça, nom court, adversaire à déterminer', () => {
     const m = tie(['83', 'Barcelona', 'BAR'], ['0', 'Quarterfinal 1 Winner', 'QF1'], 'semifinals');

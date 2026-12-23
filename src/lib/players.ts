@@ -36,6 +36,7 @@ const write = (next: FollowedPlayer[]) => {
 };
 
 export const getPlayers = () => state;
+export const replacePlayers = (list: FollowedPlayer[]) => write(list);
 /** Équipes des joueurs suivis (« football:160 ») : leurs matchs remontent avec ceux des équipes favorites. */
 export const playerTeamKeys = () => new Set(state.map((p) => `${p.sport}:${p.team.id}`));
 

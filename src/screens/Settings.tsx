@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { COMPETITIONS, isNational } from '../config/competitions';
 import { resetSettings, updateSettings, useSettings, type Settings as S } from '../lib/settings';
 import { BUILD_DATE, checkForUpdate, clearOfflineCache } from '../lib/update';
+import { makeCode, readCode, restore } from '../lib/backup';
 import { useOnline } from '../hooks/useOnline';
 import { useFavorites } from '../lib/favorites';
 import { usePlayers } from '../lib/players';
@@ -25,6 +26,7 @@ const I = {
   flag: 'M5 21V4h12l-2.5 4L17 12H5',
   card: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1',
   phone: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2M11 18h2',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   send: 'M21 3L10 14M21 3l-7 18-4-8-8-4z',
   refresh: 'M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5',
   trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 21h8M10 17h4v4h-4z',
@@ -137,6 +139,57 @@ function Alerts() {
   );
 }
 
+// ---------------------------------------------------------------- sauvegarde
+
+function Backup() {
+  const [code, setCode] = useState('');
+  const [open, setOpen] = useState(false);
+  const [msg, setMsg] = useState('');
+  const data = open && code.trim() ? readCode(code) : null;
+  const n = (k: number, w: string) => `${k} ${w}${k > 1 ? 's' : ''}`;
+  return (
+    <Group title="Sauvegarde" footer={<span role="status">{msg || 'Le code contient tes équipes, joueurs et réglages. Garde-le dans Notes : il permet de tout retrouver après une réinstallation.'}</span>}>
+      <Row
+        icon={<Icon d={I.copy} bg="#0a84ff" />}
+        label="Copier mon code"
+        tone="action"
+        onClick={async () => {
+          const c = makeCode();
+          try {
+            await navigator.clipboard.writeText(c);
+            setMsg('Code copié. Colle-le dans Notes, par exemple.');
+          } catch {
+            setOpen(true);
+            setCode(c);
+            setMsg('Copie automatique impossible : sélectionne le code ci-dessus et copie-le.');
+          }
+        }}
+      />
+      <Row icon={<Icon d={I.download} bg="#30d158" />} label="Restaurer avec un code" tone="action" onClick={() => setOpen(!open)} />
+      {open && (
+        <div class="bk">
+          <textarea rows={3} aria-label="Code de sauvegarde" placeholder="Colle ton code ici" autocapitalize="off" autocorrect="off" spellcheck={false} value={code} onInput={(e) => setCode((e.target as HTMLTextAreaElement).value)} />
+          {code.trim() !== '' && (
+            <button
+              class="bk-go"
+              disabled={!data}
+              onClick={() => {
+                if (!data) return;
+                restore(data);
+                setOpen(false);
+                setCode('');
+                setMsg('Équipes et réglages restaurés.');
+              }}
+            >
+              {data ? `Remplacer par ${n(data.f.length, 'équipe')} et ${n(data.p.length, 'joueur')}` : 'Code illisible ou incomplet'}
+            </button>
+          )}
+        </div>
+      )}
+    </Group>
+  );
+}
+
 // ---------------------------------------------------------------- écran
 
 const GROUPS: { title: string; icon: string; bg: string; match: (c: (typeof COMPETITIONS)[number]) => boolean }[] = [
@@ -239,6 +292,8 @@ export function Settings() {
           );
         })}
       </Group>
+
+      <Backup />
 
       <Group title="Application" footer={msg ? <span role="status">{msg}</span> : undefined}>
         <Row

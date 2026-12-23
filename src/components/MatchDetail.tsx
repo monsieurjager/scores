@@ -13,6 +13,9 @@ import { CompLogo, Crest, progressOf, Section } from './ui';
 import { Standings } from './Standings';
 import { Pitch, PlayerFacts, RatingPill } from './Pitch';
 import { Sheet } from './Sheet';
+import { BallSvg, LatestActions, MatchFeed, PressureChart } from './MatchFeed';
+import { ordinal, stakeLine, stakesOf, type Stakes, type TeamStake } from '../lib/stakes';
+import { favKey, getFavorites } from '../lib/favorites';
 import { useFollowedMatches } from '../lib/followedMatches';
 import { getSettings } from '../lib/settings';
 import { roleOf } from '../lib/ratings';
@@ -21,7 +24,7 @@ import { scorers } from '../lib/scorers';
 const RUGBY_LABEL: Record<string, string> = { try: 'Essai', conversion: 'Transformation', penaltygoal: 'Pénalité', dropgoal: 'Drop', penaltytry: 'Essai de pénalité' };
 const CARD_LABEL = { yellow: 'Carton jaune', red: 'Carton rouge' } as const;
 type Sport = 'football' | 'rugby';
-type Tab = 'resume' | 'compos' | 'stats' | 'classement' | 'h2h';
+type Tab = 'resume' | 'fil' | 'compos' | 'stats' | 'classement' | 'h2h';
 
 const isScoring = (e: MatchEvent) => e.kind === 'goal' || e.kind === 'penalty' || e.kind === 'owngoal' || e.points > 0;
 const minuteOf = (e: MatchEvent) => (e.seconds > 0 ? e.seconds / 60 : Number(/(\d+)/.exec(e.clock)?.[1] ?? 0));
@@ -36,13 +39,6 @@ function eventNote(e: MatchEvent, assist?: string): string {
     default: return RUGBY_LABEL[e.kind] ?? '';
   }
 }
-
-const BallSvg = ({ size = 22 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="10.5" fill="#fff" />
-    <path d="M12 7.6l3.4 2.5-1.3 4H9.9l-1.3-4z" fill="#07080b" />
-  </svg>
-);
 
 function EventIcon({ e }: { e: MatchEvent }) {
   if (e.kind === 'sub')
@@ -132,7 +128,7 @@ function Flow({ m, events, sport }: { m: Match; events: MatchEvent[]; sport: Spo
   return (
     <div class="glass-panel flow">
       <div class="flow-legend">
-        <span>{m.home.short || m.home.name}</span>
+        <span>{m.home.name}</span>
         <span class="tnum">{m.status === 'live' ? `${clockLabel(m)} / ${total}'` : m.status === 'finished' ? 'Terminé' : ''}</span>
       </div>
       <div class="flow-track" role="img" aria-label="Frise des buts et des cartons">
@@ -150,7 +146,7 @@ function Flow({ m, events, sport }: { m: Match; events: MatchEvent[]; sport: Spo
         })}
       </div>
       <div class="flow-legend">
-        <span>{m.away.short || m.away.name}</span>
+        <span>{m.away.name}</span>
       </div>
     </div>
   );
@@ -349,9 +345,13 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
   const lineups = summary?.lineups && sport === 'rugby' ? withTries(summary.lineups, events) : summary?.lineups;
   const started = live || done;
 
+  const feed = started ? summary?.feed : undefined;
+  const stakes = stakesOf(m, standings, sport);
+
   const rugbyStats = sport === 'rugby' && started ? rugbyBreakdown(m, events) : [];
   const tabs: { id: Tab; label: string }[] = [
     { id: 'resume', label: 'Résumé' },
+    ...(feed ? [{ id: 'fil' as Tab, label: 'Fil' }] : []),
     ...(lineups ? [{ id: 'compos' as Tab, label: 'Compos' }] : []),
     ...((summary && summary.stats.length > 0) || rugbyStats.length > 0 ? [{ id: 'stats' as Tab, label: 'Stats' }] : []),
     ...(standings ? [{ id: 'classement' as Tab, label: 'Classement' }] : []),
@@ -445,7 +445,7 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
         )}
         {live && lastUpdateAt() > 0 && <div class="mhero-upd tnum">Actualisé à {updatedAt}</div>}
         {tabs.length > 1 && (
-          <div class="mtabs" role="tablist" aria-label="Sections du match">
+          <div class={`mtabs${tabs.length > 5 ? ' dense' : ''}`} role="tablist" aria-label="Sections du match">
             {tabs.map((t) => (
               <button key={t.id} role="tab" aria-selected={current === t.id} onClick={() => setTab(t.id)}>
                 {t.label}
@@ -458,7 +458,28 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
 
       {current === 'resume' && (
         <>
-          {started && events.some((e) => isScoring(e) || e.kind === 'yellow' || e.kind === 'red') && (
+          {feed && (
+            <Section title="Pression">
+              <li style={{ listStyle: 'none' }}>
+                <PressureChart m={m} feed={feed} events={events} />
+              </li>
+            </Section>
+          )}
+          {feed && live && (
+            <Section title="Dernières actions">
+              <li style={{ listStyle: 'none' }}>
+                <LatestActions m={m} feed={feed} onMore={() => setTab('fil')} />
+              </li>
+            </Section>
+          )}
+          {stakes && (
+            <Section title="L'enjeu">
+              <li style={{ listStyle: 'none' }}>
+                <StakesBlock m={m} s={stakes} />
+              </li>
+            </Section>
+          )}
+          {started && !feed && events.some((e) => isScoring(e) || e.kind === 'yellow' || e.kind === 'red') && (
             <Section title="Déroulé">
               <li style={{ listStyle: 'none' }}>
                 <Flow m={m} events={events} sport={sport} />
@@ -531,6 +552,14 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
             </li>
           </Section>
         </>
+      )}
+
+      {current === 'fil' && feed && (
+        <Section title="Fil du match">
+          <li style={{ listStyle: 'none' }}>
+            <MatchFeed m={m} feed={feed} />
+          </li>
+        </Section>
       )}
 
       {current === 'compos' && lineups && (
@@ -606,6 +635,55 @@ export function MatchDetail({ id, onClose, canGoBack = false }: { id: string; on
         </>
       )}
     </Sheet>
+  );
+}
+
+/** L'enjeu : une phrase, puis le rang de chaque équipe selon le résultat. */
+function StakesBlock({ m, s }: { m: Match; s: Stakes }) {
+  const favs = new Set(getFavorites().map((f) => f.key));
+  const mine = (['home', 'away'] as const).filter((x) => favs.has(favKey(s.sport, m[x].id)));
+  const lines = mine.length ? mine : (['home', 'away'] as const);
+  const cell = (t: TeamStake, o: 'win' | 'draw' | 'loss') => {
+    const d = t.row.rank - t.rank[o];
+    return (
+      <span class="stk-v tnum">
+        {ordinal(t.rank[o])}
+        <i class={d > 0 ? 'up' : d < 0 ? 'down' : ''}>{d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : '='}</i>
+      </span>
+    );
+  };
+  const rows = [
+    ['Victoire', 'win'],
+    ['Nul', 'draw'],
+    ['Défaite', 'loss'],
+  ] as const;
+  return (
+    <div class="glass-panel stk">
+      {lines.map((x) => (
+        <p class="stk-line" key={x}>
+          {stakeLine(s, x)}
+        </p>
+      ))}
+      <div class="stk-row head">
+        <span>
+          <Crest team={m.home} size={24} />
+          <b class="tnum">{ordinal(s.home.row.rank)}</b>
+        </span>
+        <span class="pre-l">Aujourd'hui</span>
+        <span>
+          <b class="tnum">{ordinal(s.away.row.rank)}</b>
+          <Crest team={m.away} size={24} />
+        </span>
+      </div>
+      {rows.map(([label, o]) => (
+        <div class="stk-row" key={o}>
+          {cell(s.home, o)}
+          <span class="pre-l">{label}</span>
+          {cell(s.away, o)}
+        </div>
+      ))}
+      <p class="pr-note">Sans compter les autres matchs{s.sport === 'rugby' ? ' ni les bonus' : ''}</p>
+    </div>
   );
 }
 

@@ -11,8 +11,8 @@ export function matchPoints(sport: SportId, us: number, them: number, opts: { co
   let pts = us > them ? 4 : us === them ? 2 : 0;
   // Bonus défensif : défaite de 5 points ou moins (7 en tests internationaux)
   if (us < them && them - us <= (top14 ? 5 : 7)) pts += 1;
-  // Bonus offensif : Top 14 = victoire avec 15 points d'écart ou plus ; ailleurs = 4 essais ou plus
-  if (top14 ? us - them >= 15 : (opts.triesUs ?? 0) >= 4) pts += 1;
+  // Bonus offensif : Top 14 = 3 essais de plus que l'adversaire ; ailleurs = 4 essais ou plus (vérifié sur 11 journées)
+  if (top14 ? us > them && (opts.triesUs ?? 0) - (opts.triesThem ?? 0) >= 3 : (opts.triesUs ?? 0) >= 4) pts += 1;
   return pts;
 }
 
